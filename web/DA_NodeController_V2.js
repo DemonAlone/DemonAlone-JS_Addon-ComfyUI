@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 
-console.log("[DA_NodeController_v2]  loaded");
+console.log("[DA_NodeController_v2] loaded");
 
 const MAX_SLOTS = 20;
 const LIST_SPLITTER = /[,;]+/;
@@ -16,6 +16,8 @@ const VALID_TARGET_TYPES = ["ID", "Title"];
 
 const OFF_LABELS = { Bypass: "Bypass 🔴", Mute: "Mute 🔇" };
 const ON_LABELS = { Bypass: "Active 🟢", Mute: "Active 🟢" };
+
+const MIN_WIDTH = 210;
 
 const clampInt = (val, min = 1, max = MAX_SLOTS) => {
 	const num = Number(val);
@@ -43,9 +45,12 @@ const ensureConfig = (node) => {
 		p.toggleRestriction = "default";
 	}
 	if (typeof p.showAllSwitch !== "boolean") p.showAllSwitch = false;
-	if (!Number.isFinite(p.savedWidth) || p.savedWidth < 220) {
-		p.savedWidth = 300;
+	if (!Number.isFinite(p.savedWidth) || p.savedWidth < MIN_WIDTH) {
+		p.savedWidth = 280;
 	}
+	// Reset legacy extraHeight if present from older saves
+	p.extraHeight = 0;
+
 	const defaultActive = p.toggleRestriction === "default";
 
 	if (!Array.isArray(p.slots)) p.slots = [];
@@ -63,7 +68,7 @@ const ensureConfig = (node) => {
 	return p;
 };
 
-// Forcefully read values ​​from active widgets (saves from Vue input bugs in Nodes 2.0)
+// Forcefully read values from active widgets (saves from Vue input bugs in Nodes 2.0)
 const syncConfigToWidgets = (node) => {
 	if (!node || !Array.isArray(node.widgets)) return;
 	const cfg = ensureConfig(node);
@@ -91,7 +96,7 @@ const syncConfigToWidgets = (node) => {
 	node.setDirtyCanvas?.(true, true);
 };
 
-// taking text fields from widgets into the config (in case Vue did not call the callback)
+// Taking text fields from widgets into the config (in case Vue did not call the callback)
 const flushInputsToConfig = (node) => {
 	if (!node || !Array.isArray(node.widgets)) return;
 	const cfg = ensureConfig(node);
@@ -113,6 +118,7 @@ const flushInputsToConfig = (node) => {
 		}
 	}
 };
+
 const getGraphNodes = (graph) => {
 	if (!graph) return [];
 	const raw = graph._nodes || graph.nodes;
@@ -196,7 +202,6 @@ const buildStatePayload = (node) => {
 		toggleRestriction: cfg.toggleRestriction,
 		showAllSwitch: cfg.showAllSwitch,
 		savedWidth: cfg.savedWidth,
-		extraHeight: cfg.extraHeight || 0,
 		slots: cfg.slots,
 	});
 };
@@ -215,6 +220,7 @@ const restoreStorage = (node, rawJson = null) => {
 		if (parsed && typeof parsed === "object") {
 			node.properties = node.properties || {};
 			Object.assign(node.properties, parsed);
+			node.properties.extraHeight = 0;
 			node.properties.__DA_json =
 				typeof source === "string" ? source : JSON.stringify(source);
 			return true;
@@ -222,6 +228,7 @@ const restoreStorage = (node, rawJson = null) => {
 	} catch (_) {}
 	return false;
 };
+
 const applyStateToGraph = (node) => {
 	flushInputsToConfig(node);
 	syncStorage(node);
@@ -396,38 +403,28 @@ const handleSlotToggle = (node, slotIndex, nextValue) => {
 };
 
 // --- 6. Dimensions and reassembly ---
-const getBaseHeight = (node) => {
-	const count = node?.widgets?.length ?? 1;
-	return Math.max(54, count * 15 + 34);
-};
-
-const captureCurrentSize = (node) => {
-	if (!node || node.__DA_internalResize || node.__DA_configuring) return;
-	if (
-		!node.size ||
-		typeof node.size.length !== "number" ||
-		node.size.length < 2
-	)
-		return;
-
-	const rawW = Number(node.size.at(0));
-	const rawH = Number(node.size.at(1));
-	const cfg = ensureConfig(node);
-
-	if (Number.isFinite(rawW) && rawW >= 220) {
-		cfg.savedWidth = Math.round(rawW);
-	}
-	if (Number.isFinite(rawH)) {
-		const baseH = getBaseHeight(node);
-		cfg.extraHeight = Math.max(0, Math.round(rawH - baseH));
-	}
+const getExactHeight = (node) => {
+    const widgets = Array.isArray(node?.widgets) ? node.widgets : [];
+    if (widgets.length === 0) return 54;
+    // Standard LiteGraph widget height (20px) + vertical gap (4px) = 24px per widget
+    // Header + top/bottom padding = 34px
+    let total = 34;
+    for (const w of widgets) {
+        if (typeof w.computeSize === "function") {
+            const sz = w.computeSize(node?.size?.[0] || 280);
+            total += (Array.isArray(sz) && Number.isFinite(sz[1]) ? sz[1] : 20) + 4;
+        } else {
+            total += 24;
+        }
+    }
+    return Math.max(54, Math.round(total));
 };
 
 const updateNodeDimensions = (node) => {
 	if (!node) return;
 	const cfg = ensureConfig(node);
-	const width = Math.max(220, cfg.savedWidth || 240);
-	const height = getBaseHeight(node) + Math.max(0, cfg.extraHeight || 0);
+	const width = Math.max(MIN_WIDTH, cfg.savedWidth || 280);
+	const height = getExactHeight(node);
 
 	node.__DA_internalResize = true;
 	try {
@@ -445,7 +442,6 @@ const updateNodeDimensions = (node) => {
 
 const rebuildWidgets = (node) => {
 	if (!node) return;
-	captureCurrentSize(node);
 	restoreStorage(node);
 	const cfg = ensureConfig(node);
 	const isCompact = cfg.compactMode;
@@ -455,7 +451,7 @@ const rebuildWidgets = (node) => {
 	// If in always one mode no slot is active, turn on the first one
 	if (cfg.toggleRestriction === "always one") {
 		const anyOn = cfg.slots.slice(0, cfg.slotCount).some((s) => s.active);
-		if (!anyOn && cfg.slotCount > 0) cfg.slots.active = true;
+		if (!anyOn && cfg.slotCount > 0) cfg.slots[0].active = true;
 	}
 	// Clear the array without losing the reference to the array object itself (important for Vue reactivity)
 	if (Array.isArray(node.widgets)) {
@@ -641,6 +637,8 @@ const rebuildWidgets = (node) => {
 
 	syncStorage(node);
 	updateNodeDimensions(node);
+// Second pass on next frame to prevent Nodes 2.0 Vue wrapper from leaving extra bottom space
+requestAnimationFrame(() => updateNodeDimensions(node));
 	node.setDirtyCanvas?.(true, true);
 };
 
@@ -666,25 +664,22 @@ app.registerExtension({
 		if (nodeData?.name !== "DA_NodeController_V2") return;
 
 		nodeType.prototype.serialize_widgets = false;
+		// Always return minimum required dimensions so Legacy LiteGraph allows shrinking back
 
 		nodeType.prototype.computeSize = function () {
-			const cfg = ensureConfig(this);
-			const width = Math.max(220, cfg.savedWidth || 240);
-			const height = getBaseHeight(this) + Math.max(0, cfg.extraHeight || 0);
-			return [width, height];
+
+			return [MIN_WIDTH, getExactHeight(this)];
 		};
 
 		const origOnSerialize = nodeType.prototype.onSerialize;
 		nodeType.prototype.onSerialize = function (data, ...args) {
 			origOnSerialize?.call(this, data, ...args);
-			captureCurrentSize(this);
 			flushInputsToConfig(this);
 			syncStorage(this);
 			const cfg = ensureConfig(this);
-			const height = getBaseHeight(this) + Math.max(0, cfg.extraHeight || 0);
 			data.properties = data.properties || {};
 			data.properties.__DA_json = this.properties.__DA_json;
-			data.size = [cfg.savedWidth, height];
+			data.size = [cfg.savedWidth, getExactHeight(this)];
 			data.widgets_values = [];
 		};
 
@@ -712,7 +707,7 @@ app.registerExtension({
 
 			if (info?.size && typeof info.size.length === "number") {
 				const w = Number(info.size.at(0));
-				if (Number.isFinite(w) && w >= 220) {
+				if (Number.isFinite(w) && w >= MIN_WIDTH) {
 					ensureConfig(this).savedWidth = Math.round(w);
 				}
 			}
@@ -735,34 +730,31 @@ app.registerExtension({
 			if (this.graph) bindGraphChangeHook(this.graph);
 		};
 
-		const origResize = nodeType.prototype.onResize;
-		nodeType.prototype.onResize = function (size, ...args) {
-			origResize?.call(this, size, ...args);
+		// Do NOT call origResize (which locks minimum size to current size in Legacy)
+		nodeType.prototype.onResize = function (size) {
 			if (!size || typeof size.length !== "number" || size.length < 2) return;
 
 			const cfg = ensureConfig(this);
-			const baseH = getBaseHeight(this);
+			const exactH = getExactHeight(this);
 
 			if (this.__DA_internalResize || this.__DA_configuring) {
-				const targetW = Math.max(220, cfg.savedWidth || 240);
-				const targetH = baseH + Math.max(0, cfg.extraHeight || 0);
+				const targetW = Math.max(MIN_WIDTH, cfg.savedWidth || 280);
 				if (typeof size.set === "function") {
-					size.set([targetW, targetH]);
+					size.set([targetW, exactH]);
 				} else {
-					size.splice(0, 2, targetW, targetH);
+					size.splice(0, 2, targetW, exactH);
 				}
 				return;
 			}
 
-			const newW = Math.max(220, Math.round(Number(size.at(0)) || 240));
-			const newH = Math.max(baseH, Math.round(Number(size.at(1)) || baseH));
+			const newW = Math.max(MIN_WIDTH, Math.round(Number(size.at(0)) || 280));
+			const newH = Math.max(exactH, Math.round(Number(size.at(1)) || exactH));
 			if (typeof size.set === "function") {
 				size.set([newW, newH]);
 			} else {
 				size.splice(0, 2, newW, newH);
 			}
 			cfg.savedWidth = newW;
-			cfg.extraHeight = Math.max(0, newH - baseH);
 			syncStorage(this);
 		};
 	},
