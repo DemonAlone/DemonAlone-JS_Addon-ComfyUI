@@ -1,3 +1,6 @@
+## 3.8.4
+- Fixed resizing for DA_GroupController_V2 and DA_NodeController_V2.
+
 ## 3.8.0
 - Added DA_GroupController_V2 and DA_NodeController_V2.
 - Some minor fixes.
