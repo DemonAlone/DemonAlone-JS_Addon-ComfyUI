@@ -404,20 +404,20 @@ const handleSlotToggle = (node, slotIndex, nextValue) => {
 
 // --- 6. Dimensions and reassembly ---
 const getExactHeight = (node) => {
-    const widgets = Array.isArray(node?.widgets) ? node.widgets : [];
-    if (widgets.length === 0) return 54;
-    // Standard LiteGraph widget height (20px) + vertical gap (4px) = 24px per widget
-    // Header + top/bottom padding = 34px
-    let total = 34;
-    for (const w of widgets) {
-        if (typeof w.computeSize === "function") {
-            const sz = w.computeSize(node?.size?.[0] || 280);
-            total += (Array.isArray(sz) && Number.isFinite(sz[1]) ? sz[1] : 20) + 4;
-        } else {
-            total += 24;
-        }
-    }
-    return Math.max(54, Math.round(total));
+	const widgets = Array.isArray(node?.widgets) ? node.widgets : [];
+	if (widgets.length === 0) return 54;
+	// Standard LiteGraph widget height (20px) + vertical gap (4px) = 24px per widget
+	// Header + top/bottom padding = 34px
+	let total = 34;
+	for (const w of widgets) {
+		if (typeof w.computeSize === "function") {
+			const sz = w.computeSize(node?.size?.[0] || 280);
+			total += (Array.isArray(sz) && Number.isFinite(sz[1]) ? sz[1] : 20) + 4;
+		} else {
+			total += 24;
+		}
+	}
+	return Math.max(54, Math.round(total));
 };
 
 const updateNodeDimensions = (node) => {
@@ -637,8 +637,8 @@ const rebuildWidgets = (node) => {
 
 	syncStorage(node);
 	updateNodeDimensions(node);
-// Second pass on next frame to prevent Nodes 2.0 Vue wrapper from leaving extra bottom space
-requestAnimationFrame(() => updateNodeDimensions(node));
+	// Second pass on next frame to prevent Nodes 2.0 Vue wrapper from leaving extra bottom space
+	requestAnimationFrame(() => updateNodeDimensions(node));
 	node.setDirtyCanvas?.(true, true);
 };
 
@@ -667,7 +667,6 @@ app.registerExtension({
 		// Always return minimum required dimensions so Legacy LiteGraph allows shrinking back
 
 		nodeType.prototype.computeSize = function () {
-
 			return [MIN_WIDTH, getExactHeight(this)];
 		};
 
