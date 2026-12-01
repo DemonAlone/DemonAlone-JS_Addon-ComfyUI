@@ -1056,20 +1056,20 @@ app.registerExtension({
 		if (nodeData?.name !== "DA_NodeController") return;
 		extendNodePrototype(nodeType, nodeData);
 	},
-	
+
 	// Add this method to support the new menu API
 	getNodeMenuItems(node) {
 		// Check the node type so as not to apply to other nodes
 		if (node?.type !== "DA_NodeController") return [];
-		
+
 		// Get the current state of compact mode
 		// In the old version it is stored in node.properties._DA_compactMode
 		const isCompact = !!node.properties?._DA_compactMode;
-		
+
 		return [
 			{
-				content: isCompact 
-					? "🚦 DA_NodeController: Full mode" 
+				content: isCompact
+					? "🚦 DA_NodeController: Full mode"
 					: "🚦 DA_NodeController: Compact mode",
 				callback: () => {
 					// Call the existing switch method, if there is one
@@ -1087,7 +1087,7 @@ app.registerExtension({
 			},
 		];
 	},
-	
+
 	async loadedGraph() {
 		// Automatic treatment when switching tabs/graphs (if the load/focus hook is triggered)
 		setTimeout(() => {

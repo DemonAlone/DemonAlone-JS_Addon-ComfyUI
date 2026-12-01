@@ -1008,26 +1008,26 @@ app.registerExtension({
 		if (nodeData?.name !== "DA_GroupController") return;
 		extendNodePrototype(nodeType, nodeData);
 	},
-	
-	// ДAdd this method to support the new menu API
+
+	// Add this method to support the new menu API
 	getNodeMenuItems(node) {
 		// Check the node type
 		if (node?.type !== "DA_GroupController") return [];
-		
+
 		// Get the current state of compact mode
 		const isCompact = !!node.properties?._DG_compactMode;
-		
+
 		return [
 			{
-				content: isCompact 
-					? "🚦 DA_GroupController: Full mode" 
+				content: isCompact
+					? "🚦 DA_GroupController: Full mode"
 					: "🚦 DA_GroupController: Compact mode",
 				callback: () => {
 					// Call the existing switch method, if there is one
 					if (node.__DG_toggleCompactMode) {
 						node.__DG_toggleCompactMode(!isCompact, { force: true });
 					} else {
-						// Fallback if the method is suddenly not defined 
+						// Fallback if the method is suddenly not defined
 						node.properties = node.properties || {};
 						node.properties._DG_compactMode = !isCompact;
 						node.__DG_refreshWidgets?.();
