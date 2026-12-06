@@ -253,7 +253,7 @@ app.registerExtension({
 					);
 					const p3Mp = ((p3W * p3H) / 1000000).toFixed(2);
 					if (infoMpWidget.element) {
-						infoMpWidget.element.textContent = `Preview -> MP (${targetMP}MP): ${p3W}×${p3H} (${p3Mp} MP)`;
+						infoMpWidget.element.textContent = `Preview -> MP (${targetMP.toFixed(2)}MP): ${p3W}×${p3H} (${p3Mp} MP)`;
 					}
 				};
 
