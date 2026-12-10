@@ -39,7 +39,7 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "DA_AnySwitch": "DA_AnySwitch",
-    "DA_DynamicSliderNode": "Dynamic Slider",
+    "DA_DynamicSliderNode": "Dynamic Slider [Experimental]",
     "DA_ImageComparer": "Image Comparer",
     "DA_NodeController_V2": "DA_NodeController_V2 [BETA]",
     "DA_GroupController_V2": "DA_GroupController_V2 [BETA]",
@@ -47,7 +47,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DA_NodeController": "DA_NodeController [DEPRECATED]",
     "DA_PlaySound": "DA_PlaySound",
     "DA_PromptFormatter": "Prompt Formatter",
-    "DA_ResolutionSelector": "Resolution Selector [BETA]",
+    "DA_ResolutionSelector": "Resolution Selector",
     "DA_SaveImage": "Save Image (Civitai Metadata)",
     "LoadVideoNode": "Load Video [BETA]",
     "LoadVideoNodes2": "Load Video (for Nodes 2.0) [BETA]",

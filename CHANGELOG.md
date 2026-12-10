@@ -1,3 +1,7 @@
+## 3.9.0
+- Changed file naming system for VideoMaker_v2.
+- Changed 'Beta' labels.
+
 ## 3.8.7
 - Few minor fixes.
 
