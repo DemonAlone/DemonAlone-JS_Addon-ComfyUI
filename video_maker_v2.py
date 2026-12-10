@@ -1,7 +1,7 @@
-import datetime
 import json
 import logging
 import os
+import re
 
 import av
 import comfy.utils
@@ -9,6 +9,23 @@ import folder_paths
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+def _sanitize_label(value):
+    """Turn a user-supplied label into a single, safe filename component."""
+    if not value:
+        return ""
+    text = "".join(ch for ch in str(value) if ch >= " ")
+    text = text.replace("\\", "/").rsplit("/", 1)[-1]
+    text = text.lstrip(".")
+    text = re.sub(r"[^A-Za-z0-9 _\-\.\(\)\[\]{}#@!$&'+;=]", "_", text)
+    text = " ".join(text.split())
+    return text[:128]
+
+
+def _apply_label(filename_prefix, label):
+    if not filename_prefix or "%label%" not in filename_prefix:
+        return filename_prefix
+    return filename_prefix.replace("%label%", _sanitize_label(label))
 
 
 class VideoMakerV2:
@@ -21,18 +38,25 @@ class VideoMakerV2:
                 "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 60.0, "step": 0.01}),
                 "save_video": ("BOOLEAN", {"default": True, "label_on": "Save (Output)", "label_off": "Preview (Temp)"}),
                 "embed_workflow": ("BOOLEAN", {"default": True, "label_on": "Embed Workflow", "label_off": "No Workflow"}),
-                "trim_audio": ("BOOLEAN", {"default": True, "label": "Trim audio to video length"})
+                "trim_audio": ("BOOLEAN", {"default": True, "label": "Trim audio to video length"}),
+                "filename_prefix": ("STRING", {
+                    "default": "video",
+                    "tooltip": "Same formatting as Save Image: %date:yyyy-MM-dd%, %Node.widget%, "
+                               "%width%, %height%, plus %label% from the label input below. "
+                               "Subfolders are allowed.",
+                }),
+                "label": ("STRING", {
+                    "default": "",
+                    "tooltip": "Value substituted for %label%. Sanitised to a single filename component.",
+                }),
             },
             "optional": {
-                "filename": ("STRING", {"default": "video", "tooltip": "Relative path inside selected directory. Use %date% for date."}),
-                "use_date_mask": ("BOOLEAN", {"default": False, "label_on": "Custom Date", "label_off": "Default Date"}),
-                "custom_date_format": ("STRING", {"default": "yyyy-mm-dd", "tooltip": "Date format if custom mask is enabled"}),
-                "audio": ("AUDIO",)
+                "audio": ("AUDIO",),
             },
             "hidden": {
                 "prompt": "PROMPT",
-                "extra_pnginfo": "EXTRA_PNGINFO"
-            }
+                "extra_pnginfo": "EXTRA_PNGINFO",
+            },
         }
 
     RETURN_TYPES = ("IMAGE",)
@@ -41,10 +65,15 @@ class VideoMakerV2:
     CATEGORY = "video"
     OUTPUT_NODE = True
     DESCRIPTION = (
-            "Generates MP4 videos from image batches with server-side PyAV encoding. Supports native workflow embedding, progress tracking, and saving to permanent output or temporary directory."
+        "Generates MP4 videos from image batches with server-side PyAV encoding. "
+        "Supports native workflow embedding, progress tracking, and saving to "
+        "permanent output or temporary directory."
     )
 
-    def make_video(self, images, fps, save_video, embed_workflow, trim_audio, audio=None, filename="video", use_date_mask=False, custom_date_format="yyyy-mm-dd", prompt=None, extra_pnginfo=None, **kwargs):
+    def make_video(self, images, fps, save_video, embed_workflow, trim_audio,
+                   filename_prefix="video", label="", audio=None,
+                   prompt=None, extra_pnginfo=None, **kwargs):
+
         # Select a directory depending on save_video
         if save_video:
             base_dir = folder_paths.get_output_directory()
@@ -53,43 +82,37 @@ class VideoMakerV2:
             base_dir = folder_paths.get_temp_directory()
             dir_type = "temp"
 
-        # --- Date Logic ---
-        current_date = datetime.datetime.now()
-        date_str = current_date.strftime("%Y-%m-%d")
-
-        if use_date_mask:
-            year = str(current_date.year).zfill(4)
-            month = str(current_date.month).zfill(2)
-            day = str(current_date.day).zfill(2)
-            date_str = custom_date_format.replace("yyyy", year).replace("mm", month).replace("dd", day)
-
-        if "%date%" in filename:
-            filename = filename.replace("%date%", date_str)
-
-        if not filename.lower().endswith(".mp4"):
-            filename = f"{filename}.mp4"
-
-        safe_name = os.path.normpath(filename).lstrip("/").lstrip("\\")
-        if os.path.isabs(safe_name) or safe_name.startswith(".."):
-            safe_name = "video.mp4"
-
-        full_path = os.path.join(base_dir, safe_name)
-        os.makedirs(os.path.dirname(full_path), exist_ok=True)
-
-        # Prevent overwriting
-        name, ext = os.path.splitext(full_path)
-        counter = 1
-        while os.path.exists(full_path):
-            full_path = f"{name}_{counter:02d}{ext}"
-            counter += 1
-
-        # --- PyAV Encoding Setup ---
-        height, width = images.shape[1], images.shape[2]
+        # --- Geometry first: %width% / %height% must see the real encoded size ---
+        height, width = int(images.shape[1]), int(images.shape[2])
 
         # Ensure dimensions are even (required for many h264 profiles)
         enc_width = width if width % 2 == 0 else width - 1
         enc_height = height if height % 2 == 0 else height - 1
 
+        # --- Naming: same system as DA_SaveImage ---
+        prefix = _apply_label(filename_prefix, label).strip() or "video"
+        if prefix.lower().endswith(".mp4"):
+            prefix = prefix[:-4]
+
+        try:
+            full_output_folder, filename, counter, subfolder, _ = \
+                folder_paths.get_save_image_path(prefix, base_dir, enc_width, enc_height)
+        except Exception as exc:  # traversal / invalid prefix -> graceful fallback
+            logger.warning("[VideoMakerV2] bad filename_prefix %r (%s); using 'video'", prefix, exc)
+            full_output_folder, filename, counter, subfolder, _ = \
+                folder_paths.get_save_image_path("video", base_dir, enc_width, enc_height)
+
+        os.makedirs(full_output_folder, exist_ok=True)
+
+        # Trailing underscore matters: ComfyUI's counter parser expects prefix_00001_
+        file = f"{filename}_{counter:05}_.mp4"
+        full_path = os.path.join(full_output_folder, file)
+        while os.path.exists(full_path):
+            counter += 1
+            file = f"{filename}_{counter:05}_.mp4"
+            full_path = os.path.join(full_output_folder, file)
+
+        # --- PyAV Encoding Setup ---
         # correct flag movflags
         container_options = {"movflags": "use_metadata_tags+faststart"}
 
@@ -208,31 +231,16 @@ class VideoMakerV2:
 
         container.close()
 
-        # --- End of the injection block and return data to ComfyUI ---
-        relative_path = os.path.relpath(full_path, base_dir).replace("\\", "/")
-        logger.info("[VideoMakerV2] Video saved to %s: %s", dir_type, relative_path)
-
+        # --- Return data to ComfyUI ---
         last_frame = images[-1].unsqueeze(0)
-
-        # Divide the path to generate a standard response in the Assets tab
-        parts = relative_path.split('/')
-        filename_only = parts[-1]
-        subfolder_only = '/'.join(parts[:-1]) if len(parts) > 1 else ""
-
-        ui_output = {
-            "filename": [relative_path],
-            "type": [dir_type]
-        }
-
-        # Register the video in the generation history (Assets)
-        ui_output["videos"] = [{
-            "filename": filename_only,
-            "subfolder": subfolder_only,
-            "type": dir_type,   # Pass 'temp' or 'output'
-            "format": "video/mp4"
-        }]
+        logger.info("[VideoMakerV2] Video saved to %s: %s", dir_type, os.path.join(subfolder, file))
 
         return {
-            "ui": ui_output,
-            "result": (last_frame,)
+            "ui": {"videos": [{
+                "filename": file,
+                "subfolder": subfolder,
+                "type": dir_type,
+                "format": "video/mp4",
+            }]},
+            "result": (last_frame,),
         }

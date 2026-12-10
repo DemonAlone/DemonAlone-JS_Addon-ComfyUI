@@ -4,6 +4,31 @@ console.log("[VideoMakerV2] Extension loaded [START]");
 
 app.registerExtension({
 	name: "VideoMakerV2",
+	// Expand %date:yyyy-MM-dd% / %Node.widget% like the native Save Image node.
+	async beforeRegisterNodeDef(nodeType, nodeData) {
+		if (nodeData.name !== "VideoMakerV2") return;
+
+		let replace = window.comfyAPI?.utils?.applyTextReplacements;
+		if (!replace) {
+			try {
+				replace = (await import("../../scripts/utils.js"))
+					.applyTextReplacements;
+			} catch {
+				replace = null;
+			}
+		}
+		if (!replace) return;
+
+		const onNodeCreated = nodeType.prototype.onNodeCreated;
+		nodeType.prototype.onNodeCreated = function (...args) {
+			const result = onNodeCreated?.apply(this, args);
+			const widget = this.widgets?.find((w) => w.name === "filename_prefix");
+			if (widget)
+				widget.serializeValue = () => replace(app.graph, widget.value);
+			return result;
+		};
+	},
+
 	async nodeCreated(node) {
 		if (node.comfyClass !== "VideoMakerV2") return;
 
@@ -58,36 +83,36 @@ app.registerExtension({
 			const message = args[0];
 			console.log("[VideoMakerV2] Node executed message:", message);
 
-			// ComfyUI returns the values it received (if passed via ui)
-			// We return a regular array, so extract path from message.filename if available,
-			// or fallback to the standard mechanism or pass through UI.
-			// FIX: Optional chain
-			if (message?.filename) {
-				// Extract the path string (since on the backend we packed the path into the [relative_path] array)
+			const v = message?.videos?.[0];
+			if (v) {
+				updateVideoPreview(
+					node,
+					v.filename,
+					v.type || "temp",
+					v.subfolder || "",
+				);
+			} else if (message?.filename) {
+				// legacy fallback
 				const path = Array.isArray(message.filename)
 					? message.filename[0]
 					: message.filename;
-				const dirType =
-					message.type && Array.isArray(message.type)
-						? message.type[0]
-						: message.type || "temp";
-				updateVideoPreview(node, path, dirType);
+				const parts = path.split("/");
+				const name = parts.pop();
+				const dirType = Array.isArray(message.type)
+					? message.type[0]
+					: message.type || "temp";
+				updateVideoPreview(node, name, dirType, parts.join("/"));
 			}
 		};
 	},
 });
 
-function updateVideoPreview(node, path, dirType) {
+function updateVideoPreview(node, filename, dirType, subfolder = "") {
 	if (!node.videoEl) return;
-
-	const parts = path.split("/");
-	const filename = parts.pop();
-	const subfolder = parts.join("/");
-
 	const params = new URLSearchParams({
-		filename: filename,
-		type: dirType, // 'temp' or 'output' will be substituted here depending on the backend
-		...(subfolder && { subfolder: subfolder }),
+		filename,
+		type: dirType,
+		...(subfolder && { subfolder }),
 		t: Date.now(),
 	});
 
@@ -95,15 +120,15 @@ function updateVideoPreview(node, path, dirType) {
 	node.videoEl.style.display = "block";
 	node.videoEl.load();
 
-	if (node.statusDiv) {
-		node.statusDiv.style.display = "none";
-	}
-
+	if (node.statusDiv) node.statusDiv.style.display = "none";
 	node.setDirtyCanvas(true, true);
+
 	console.log(
-		"[VideoMakerV2] Preview updated. Directory type:",
+		"[VideoMakerV2] Preview updated:",
 		dirType,
-		"Node ID:",
+		subfolder,
+		filename,
+		"node",
 		node.id,
 	);
 }
