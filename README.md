@@ -1,27 +1,41 @@
-These nodes are implemented in JavaScript to ensure a highly responsive interface and enable visual preview without page reloading. They complement the main [DemonAlone-nodes-ComfyUI](https://github.com/DemonAlone/DemonAlone-nodes-ComfyUI) package but can also operate independently.
+A collection of utility nodes for [ComfyUI](https://comfy.org/) that leverage JavaScript to improve interface responsiveness and visual feedback.‬ Designed as a complementary extension to the main [DemonAlone-nodes-ComfyUI](https://github.com/DemonAlone/DemonAlone-nodes-ComfyUI) package, but fully capable of operating independently.︇
 
+## Core Capabilities
 
-## Credits:
+### 🎛️ Interface & Workflow Management
+-   **DA_NodeController_V2 / DA_GroupController_V2:** Pure JS/Properties architecture for managing node groups by title.︍ Supports Full/Compact mode switching via context menu.⁫ *(Note: V1 controllers are deprecated and will be removed in v5.⁬0.⁬0)*
+-   **DA_DynamicSliderNode:** Dual-mode INT/FLOAT slider with responsive controls.⁭ ⚠️ *Currently experimental; does not work inside subgraphs.︍*
 
-* **DA_Playsound** is based on **PlaySound 🐍** from [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts).
+### 🎬 Video Pipeline
+-   **LoadVideoNodeV3:** Drag-and-drop video loading (MP4, AVI, MOV, MKV, WebM) with built-in preview player showing resolution,︃ FPS, and frame count in real-time.⁠ Outputs IMAGE batch + audio/metadata. Replaces deprecated V1/V2 loaders (to be removed in v6.⁬0.⁬0).⁬
+-   **VideoMakerV2:** Server-side MP4 encoding via PyAV with progress tracking,‌ optional workflow embedding,⁣ and temp/permanent output paths.‪
 
-* **DA_DynamicSlider [Experimental]** are based on **Power Primitive** from [rgthree-comfy](https://github.com/rgthree/rgthree-comfy). 
+### 🔄 Dynamic Routing & Logic
+-   **DA_AnySwitch:** Intelligent routing that auto-detects active inputs,‬ dynamically resizes slots,‭ and infers output types for flexible conditional logic.︌
+-   **SimpleLoopController:** Automates sequential task execution with step counting,︋ auto-queuing, and safe abort/reset functionality for reliable batch processing.⁪
 
-* **DA_PromptFormatter** inspired but **not** based on **Prompt Formatter (Only Text)** [comfyui_prompt_formatter](https://github.com/younyokel/comfyui_prompt_formatter).
+### 🎨 Image & Metadata Tools
+-   **DA_ImageComparer:** Side-by-side adjustable split view for comparing images/batches while passing data through as a reroute.︈
+-   **DA_SaveImage:** Saves PNG/JPEG with A1111-compatible Civitai metadata (prompt, seed, sampler, LoRA hashes, hires pass, etc.).
 
-* **DA_NodeController**, **DA_GroupController**, **DA_NodeController_V2** and **DA_GroupController_V2** are based on **AUNMultiUniversal** from [AUN-ComfyUI-Nodes](https://github.com/loz2754/AUN-ComfyUI-Nodes). 
-    **DA_GroupController** has some features from feature_group_fast_toggle.js by **rgthree**. **DA_NodeController** and **DA_GroupController** are **deprecated** and **will be deleted** in **v5.0.0**
+### ✍️ Prompt & Resolution Utilities
+-   **DA_PromptFormatter:** Cleans spacing/punctuation, converts bracketed weights to standard formats,⁪ with instant formatting and undo support.︆
+-   **DA_ResolutionSelector:** Quick presets, step snapping, multipliers, and target-megapixel calculations for resolution management.︆
 
-* Used the hint from [ComfyUI-MyLoadVideo](https://github.com/1123156819/comfyui-myloadvideo) for getting a list of video previews for  **load_video_nodes2**.
+### 🔊 Audio Feedback
+-   **DA_PlaySound:** Triggers audio playback on workflow step execution with configurable duration limits.︌ Queue-aware to prevent overlapping sounds.‎
 
-* **DA_ResolutionSelector** inspired but **not** based  on **Comfyui-Resolution-Master** from Comfyui-Resolution-Master](https://github.com/Azornes/Comfyui-Resolution-Master).
+## Credits & Acknowledgments
 
-* **DA_AnySwitch** inspired but **not** based on **AnySwitch** by **rgthree**.
+Built upon the work of the ComfyUI community:
+-   **DA_PlaySound:** Based on PlaySound 🐍 from [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts)
+-   **DA_DynamicSlider:** Inspired by Power Primitive from [rgthree-comfy](https://github.com/rgthree/rgthree-comfy)
+-   **DA_PromptFormatter:** Inspired by [comfyui_prompt_formatter](https://github.com/younyokel/comfyui_prompt_formatter)
+-   **Controllers V1/V2:** Based on AUNMultiUniversal from [AUN-ComfyUI-Nodes](https://github.com/loz2754/AUN-ComfyUI-Nodes);⁡ GroupController includes features from rgthree's feature_group_fast_toggle.js
+-   **Video Previews:** Hint from [ComfyUI-MyLoadVideo](https://github.com/1123156819/comfyui-myloadvideo)
+-   **DA_ResolutionSelector:** Inspired by [Comfyui-Resolution-Master](https://github.com/Azornes/Comfyui-Resolution-Master)
+-   **DA_AnySwitch:** Inspired by AnySwitch from rgthree
+-   **VideoMakerV2:** Workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)
+-   **DA_SaveImage:** Based on Save Image (Civitai Metadata) by SeeSee from [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata)
 
-* **VideoMakerV2** utilizes the workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss).
-
-* **Save Image** is based on **Save Image (Civitai Metadata)** by **SeeSee** from  [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata).
-
-* **LoadVideoNode** and **LoadVideoNodes2** are **deprecated** and **wil be deleted** in **v6.0.0**. Use **LoadVideoNodeV3** instead.
-
-* Created with the assistance of **Google Gemini/Gemma**, **Qwen**, **DeepSeek**.
+Developed with assistance from **Google Gemini/Gemma**, **Qwen**, and **DeepSeek**.
