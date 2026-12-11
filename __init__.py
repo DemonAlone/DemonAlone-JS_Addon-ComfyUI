@@ -8,11 +8,10 @@ from .group_controller import DA_GroupController
 from .image_comparer import DA_ImageComparer
 from .load_video import LoadVideoNode
 from .load_video_nodes2 import LoadVideoNodes2
+from .load_video_v3 import LoadVideoNodeV3
 from .loop_controller import SimpleLoopController
 from .node_controller import DA_NodeController
 from .play_sound import DA_PlaySound
-from .preset_float import PresetFloatNode
-from .preset_int import PresetIntNode
 from .prompt_formatter import DA_PromptFormatter
 from .resolution_selector import DA_ResolutionSelector
 from .video_maker_v2 import VideoMakerV2
@@ -31,8 +30,7 @@ NODE_CLASS_MAPPINGS = {
     "DA_SaveImage": DA_SaveImage,
     "LoadVideoNode": LoadVideoNode,
     "LoadVideoNodes2": LoadVideoNodes2,
-    "PresetFloatNode": PresetFloatNode,
-    "PresetIntNode": PresetIntNode,
+    "LoadVideoNodeV3": LoadVideoNodeV3,
     "SimpleLoopController": SimpleLoopController,
     "VideoMakerV2": VideoMakerV2,
 }
@@ -49,12 +47,11 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DA_PromptFormatter": "Prompt Formatter",
     "DA_ResolutionSelector": "Resolution Selector",
     "DA_SaveImage": "Save Image (Civitai Metadata)",
-    "LoadVideoNode": "Load Video [BETA]",
-    "LoadVideoNodes2": "Load Video (for Nodes 2.0) [BETA]",
-    "PresetFloatNode": "Preset Float [DEPRECATED]",
-    "PresetIntNode": "Preset Int [DEPRECATED]",
+    "LoadVideoNode": "Load Video [DEPRECATED]",
+    "LoadVideoNodes2": "Load Video (for Nodes 2.0) [DEPRECATED]",
+    "LoadVideoNodeV3": "Load Video V3",
     "SimpleLoopController": "Simple Loop Controller [BETA]",
-    "VideoMakerV2": "Video Maker V2 [BETA]",
+    "VideoMakerV2": "Video Maker V2",
 }
 
 WEB_DIRECTORY = "./web"

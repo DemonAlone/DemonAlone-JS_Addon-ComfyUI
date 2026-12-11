@@ -5,8 +5,7 @@ These nodes are implemented in JavaScript to ensure a highly responsive interfac
 
 * **DA_Playsound** is based on **PlaySound 🐍** from [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts).
 
-* **PresetFloatNode**, **PresetIntNode** and **DA_DynamicSlider** are based on **Power Primitive** from [rgthree-comfy](https://github.com/rgthree/rgthree-comfy). 
-	**PresetFloatNode**, **PresetIntNode** are **deprecated** and **will be deleted** in the **v4.0.0** of the extension. Use the **DA_DynamicSlider** node instead.
+* **DA_DynamicSlider [Experimental]** are based on **Power Primitive** from [rgthree-comfy](https://github.com/rgthree/rgthree-comfy). 
 
 * **DA_PromptFormatter** inspired but **not** based on **Prompt Formatter (Only Text)** [comfyui_prompt_formatter](https://github.com/younyokel/comfyui_prompt_formatter).
 
@@ -23,5 +22,6 @@ These nodes are implemented in JavaScript to ensure a highly responsive interfac
 
 * **Save Image** is based on **Save Image (Civitai Metadata)** by **SeeSee** from  [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata).
 
+* **LoadVideoNode** and **LoadVideoNodes2** are **deprecated** and **wil be deleted** in **v6.0.0**. Use **LoadVideoNodeV3** instead.
 
 * Created with the assistance of **Google Gemini/Gemma**, **Qwen**, **DeepSeek**.

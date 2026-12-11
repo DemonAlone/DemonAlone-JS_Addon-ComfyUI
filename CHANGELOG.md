@@ -1,3 +1,9 @@
+## 4.0.0
+- Added LoadVideoNodeV3
+- Deleted PresetFload and PresetInt deprecated nodes.
+- Changed README.
+- Changed node labels.
+
 ## 3.9.0
 - Changed file naming system for VideoMaker_v2.
 - Changed 'Beta' labels.
