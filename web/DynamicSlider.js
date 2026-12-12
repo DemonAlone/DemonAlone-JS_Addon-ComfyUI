@@ -38,9 +38,9 @@ app.registerExtension({
 
 			// 2. Update the borders and step of the active slider
 			if (isInt) {
-				const min = parseInt(minInt.value) || 0;
-				const max = parseInt(maxInt.value) || 100;
-				const step = parseInt(stepInt.value) || 1;
+				const min = parseInt(minInt.value, 10) || 0;
+				const max = parseInt(maxInt.value, 10) || 100;
+				const step = parseInt(stepInt.value, 10) || 1;
 
 				// // Update all widget parameters
 				valInt.options.min = min;
@@ -50,7 +50,7 @@ app.registerExtension({
 				valInt.options.precision = 0;
 
 				// Clamp и Snap to step
-				let v = parseInt(valInt.value) || min;
+				let v = parseInt(valInt.value, 10) || min;
 				if (v < min) v = min;
 				if (v > max) v = max;
 				if (step > 0) {
@@ -83,15 +83,6 @@ app.registerExtension({
 				}
 				valFloat.value = v;
 			}
-
-			// 3. Force widget UI update trigger
-			// LiteGraph sometimes ignores options changes until value changes
-			if (isInt) {
-				valInt.value = valInt.value;
-			} else {
-				valFloat.value = valFloat.value;
-			}
-
 			node.setDirtyCanvas(true, true);
 		};
 
@@ -115,7 +106,7 @@ app.registerExtension({
 
 		// Subgraph support: onConfigure
 		const originalOnConfigure = node.onConfigure;
-		node.onConfigure = function (info) {
+		node.onConfigure = function (_info) {
 			if (originalOnConfigure) originalOnConfigure.apply(this, arguments);
 			setTimeout(updateVisibilityAndBounds, 50);
 		};
