@@ -1,6 +1,8 @@
 # based on AUNMultiUniversal from https://github.com/loz2754/AUN-ComfyUI-Nodes , MIT.
+import logging
 import re
 
+log = logging.getLogger(__name__)
 
 class DA_NodeController:
     @classmethod
@@ -125,6 +127,6 @@ class DA_NodeController:
 
             return ()
 
-        except Exception as e:  # noqa: BLE001
-            print(f"[DA_NodeController] Error: {e}")
+        except Exception as e:
+            log.error(f"[DA_NodeController] Error: {e}")
             return ()

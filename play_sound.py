@@ -1,6 +1,9 @@
 # DA_Playsound is based on PlaySound 🐍 from [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts) by pythongosssss
 import os
 import time
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def get_audio_files():
@@ -57,7 +60,7 @@ class DA_PlaySound:
             except Exception as e:  # noqa: BLE001
                 # If in the future the internal API changes and the method fails -
                 # log the error, but do not disable generation for the user
-                print(f"[DA_PlaySound] Internal queue check warning: {e}")
+                log.warning(f"[DA_PlaySound] Internal queue check warning: {e}")
 
         ui_data = {}
         if should_play:
@@ -67,6 +70,6 @@ class DA_PlaySound:
                 "duration": duration
             }
             ui_data = {"da_play_audio": [ui_span]}
-            print(f"[DA_PlaySound] Sending JS playback signal: {audio_file}")
+            log.info(f"[DA_PlaySound] Sending JS playback signal: {audio_file}")
 
         return {"ui": ui_data, "result": (any_input,)}
