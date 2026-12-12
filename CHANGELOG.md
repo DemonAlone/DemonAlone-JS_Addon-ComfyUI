@@ -1,3 +1,8 @@
+## 4.1.0
+- Changed logging system.
+- Remade README.
+- DynamicSlider fixes.
+
 ## 4.0.0
 - Added LoadVideoNodeV3
 - Deleted PresetFload and PresetInt deprecated nodes.
