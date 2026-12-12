@@ -1,5 +1,9 @@
 # based on AUNMultiGroupUniversal and AUNMultiUniversal from https://github.com/loz2754/AUN-ComfyUI-Nodes , MIT.
 import re
+import logging
+
+log = logging.getLogger(__name__)
+
 
 
 class DA_GroupController:
@@ -110,6 +114,6 @@ class DA_GroupController:
             # No need to send events from Python; all logic is in JS.
             return ()
 
-        except Exception as e:  # noqa: BLE001
-            print(f"[DA_GroupController] Error: {e}")
+        except Exception as e:
+            log.warning(f"[DA_GroupController] Error: {e}")
             return ()

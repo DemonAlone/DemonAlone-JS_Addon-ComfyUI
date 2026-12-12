@@ -28,7 +28,8 @@ class DA_DynamicSliderNode:
     def execute(self, type, value_int, min_int, max_int, step_int, value_float, min_float, max_float, step_float):
         if type == "INT":
             # Logic for integers
-            if min_int >= max_int: max_int = min_int + 1
+            if min_int >= max_int:
+                max_int = min_int + 1
             step_int = max(step_int, 1)
 
             clamped = max(min_int, min(max_int, value_int))
@@ -38,8 +39,12 @@ class DA_DynamicSliderNode:
 
         else:
             # Logic for floats
-            if min_float >= max_float: max_float = min_float + step_float
-            if step_float <= 0: step_float = 0.01
+            if min_float >= max_float:
+                max_float = min_float + step_float
+
+            if step_float <= 0:
+                step_float = 0.01
+
 
             clamped = max(min_float, min(max_float, value_float))
             steps = round((clamped - min_float) / step_float)

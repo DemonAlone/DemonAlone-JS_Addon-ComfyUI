@@ -1,3 +1,9 @@
+import logging
+logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
+
+log = logging.getLogger(__name__)
+
+
 class SimpleLoopController:
     @classmethod
     def INPUT_TYPES(s):
@@ -25,7 +31,7 @@ class SimpleLoopController:
         # If the state is idle (-1), start from step 0.
         actual_step = max(current_step, 0)
 
-        print(f"[LoopController] Step {actual_step} of {total}")
+        log.info(f"[LoopController] Step {actual_step} of {total}")
 
         next_step = actual_step + 1
 
@@ -35,7 +41,7 @@ class SimpleLoopController:
         else:
             ui_step = -1 # Return to rest state when finished
             is_finished = 1
-            print("[LoopController] Loop finished. Counter reset to idle (-1).")
+            log.info("[LoopController] Loop finished. Counter reset to idle (-1).")
 
         return {
             "result": (any_input, actual_step),
