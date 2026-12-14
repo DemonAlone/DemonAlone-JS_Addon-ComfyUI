@@ -2,6 +2,74 @@ import { app } from "../../../scripts/app.js";
 
 console.log("[DA_ResolutionSelector] Extension loaded");
 
+// "sub/img.png [output]" | {filename, subfolder, type} -> {filename, subfolder, type}
+function parseImageRef(value) {
+	if (!value) return null;
+
+	if (typeof value === "object") {
+		if (typeof value.filename !== "string" || !value.filename) return null;
+		return {
+			filename: value.filename,
+			subfolder: value.subfolder || "",
+			type: value.type || "input",
+		};
+	}
+	if (typeof value !== "string") return null;
+
+	let s = value.trim();
+	let type = "input";
+	const ann = /\s*\[(input|output|temp)\]\s*$/i.exec(s);
+	if (ann) {
+		type = ann[1].toLowerCase();
+		s = s.slice(0, ann.index).trim();
+	}
+	if (!s) return null;
+
+	s = s.replace(/\\/g, "/"); // Windows host sends backslashes
+	const cut = s.lastIndexOf("/");
+	return {
+		filename: cut >= 0 ? s.slice(cut + 1) : s,
+		subfolder: cut >= 0 ? s.slice(0, cut) : "",
+		type,
+	};
+}
+
+// preview-<img> already contains the /view URL collected by the server -  take the parameters as is
+function refFromPreview(srcNode) {
+	const src = srcNode?.imgs?.[0]?.src;
+	if (!src?.includes("?")) return null; // blob:/data: — парситьнечего
+	const p = new URLSearchParams(src.slice(src.indexOf("?") + 1));
+	const filename = p.get("filename");
+	if (!filename) return null;
+	return {
+		filename,
+		subfolder: p.get("subfolder") || "",
+		type: p.get("type") || "input",
+	};
+}
+
+function viewUrl(ref) {
+	const p = new URLSearchParams();
+	p.set("filename", ref.filename);
+	p.set("subfolder", ref.subfolder || ""); // the parameter is always there
+	p.set("type", ref.type || "input");
+	return `${app.api.api_base}/view?${p.toString()}`; // equivalent: app.api.apiURL('/view?…')
+}
+
+function probeSize(url) {
+	return new Promise((resolve) => {
+		const im = new Image();
+		im.onload = () =>
+			resolve(
+				im.naturalWidth && im.naturalHeight
+					? { w: im.naturalWidth, h: im.naturalHeight }
+					: null,
+			);
+		im.onerror = () => resolve(null);
+		im.src = url;
+	});
+}
+
 app.registerExtension({
 	name: "Comfy.DA_ResolutionSelector",
 	async beforeRegisterNodeDef(nodeType, nodeData, app) {
@@ -320,173 +388,66 @@ app.registerExtension({
 					"Read Image Resolution",
 					null,
 					async () => {
-						const imageInputIndex = node.inputs
-							? node.inputs.findIndex((i) => i.name === "image")
-							: -1;
-						if (imageInputIndex === -1) return;
-
-						const linkId = node.inputs[imageInputIndex].link;
-						if (!linkId || !app.graph.links?.[linkId]) return;
-
-						const link = app.graph.links[linkId];
-						const originNode = app.graph.getNodeById(link.origin_id);
+						const input = node.inputs?.find((i) => i.name === "image");
+						const link =
+							input?.link != null ? app.graph.links?.[input.link] : null;
+						const originNode = link
+							? app.graph.getNodeById(link.origin_id)
+							: null;
 						if (!originNode) return;
 
-						let fw, fh;
-
-						// PRIORITY 1: Looking for widgets with real sizes
-						if (originNode.widgets) {
-							const sizeWidgets = [
-								{ w: "width", h: "height" },
-								{ w: "image_width", h: "image_height" },
-								{ w: "output_width", h: "output_height" },
-							];
-
-							for (const pair of sizeWidgets) {
-								const wWidget = originNode.widgets.find(
-									(w) => w.name === pair.w,
-								);
-								const hWidget = originNode.widgets.find(
-									(w) => w.name === pair.h,
-								);
-
-								if (
-									wWidget &&
-									hWidget &&
-									wWidget.value !== undefined &&
-									hWidget.value !== undefined
-								) {
-									const tempW = parseInt(wWidget.value, 10);
-									const tempH = parseInt(hWidget.value, 10);
-									if (tempW > 0 && tempH > 0) {
-										fw = tempW;
-										fh = tempH;
-										break;
-									}
-								}
-							}
-						}
-
-						// PRIORITY 2: Load the original image via the API
-						if (!fw || !fh) {
-							try {
-								let imageData = null;
-
-								// For the Load Image node we get a full description of the image
-								if (originNode.widgets) {
-									const imageWidget = originNode.widgets.find(
-										(w) => w.name === "image" || w.name === "upload",
-									);
-
-									if (imageWidget?.value) {
-										/// imageWidget.value can be an object or a string
-										if (typeof imageWidget.value === "object") {
-											imageData = imageWidget.value;
-										} else {
-											// If it's a string, parse it
-											// Format usually: 'filename.png [type: input, subfolder: ]'
-											const match = imageWidget.value.match(
-												/^(.+?)\s*\[type:\s*(\w+),\s*subfolder:\s*(.*?)\]/,
-											);
-											if (match) {
-												imageData = {
-													filename: match[1],
-													type: match[2],
-													subfolder: match[3] || "",
-												};
-											} else {
-												// Simple fallback
-												imageData = {
-													filename: imageWidget.value,
-													type: "input",
-													subfolder: "",
-												};
-											}
-										}
-									}
-								}
-
-								// Alternative way: extract from imgs[0].src
-								if (
-									!imageData &&
-									originNode.imgs &&
-									originNode.imgs.length > 0
-								) {
-									const imgSrc = originNode.imgs[0].src;
-									if (imgSrc) {
-										const params = new URLSearchParams(imgSrc.split("?")[1]);
-										imageData = {
-											filename: params.get("filename") || "",
-											type: params.get("type") || "input",
-											subfolder: params.get("subfolder") || "",
-										};
-									}
-								}
-
-								if (imageData?.filename) {
-									// Build the correct URL with all parameters
-									const params = new URLSearchParams();
-									params.set("filename", imageData.filename);
-									params.set("type", imageData.type || "input");
-									if (imageData.subfolder) {
-										params.set("subfolder", imageData.subfolder);
-									}
-
-									const imageUrl = `/view?${params.toString()}`;
-
-									// Create a temporary image to get real dimensions
-									const tempImg = new Image();
-									tempImg.onload = () => {
-										fw = tempImg.naturalWidth;
-										fh = tempImg.naturalHeight;
-
-										if (fw && fh) {
-											const [constrainedW, constrainedH] = applyConstraints(
-												fw,
-												fh,
-											);
-											widthWidget.value = constrainedW;
-											heightWidget.value = constrainedH;
-											refreshUIValues();
-											node.setDirtyCanvas(true, true);
-										}
-									};
-									tempImg.onerror = () => {
-										console.warn(
-											"[DA_ResolutionSelector] Failed to load image:",
-											imageUrl,
-										);
-									};
-									tempImg.src = imageUrl;
-									return; // Exit, the update will occur in onload
-								}
-							} catch (e) {
-								console.warn(
-									"[DA_ResolutionSelector] Failed to load image metadata:",
-									e,
-								);
-							}
-						}
-
-						// PRIORITY 3: Fallback on imgs (can be preview in downscaled mode)
-						if (!fw || !fh) {
-							if (originNode.imgs && originNode.imgs.length > 0) {
-								const img = originNode.imgs[0];
-								if (img.naturalWidth && img.naturalHeight) {
-									fw = img.naturalWidth;
-									fh = img.naturalHeight;
-								}
-							}
-						}
-
-						if (fw && fh) {
-							const [constrainedW, constrainedH] = applyConstraints(fw, fh);
-							widthWidget.value = constrainedW;
-							heightWidget.value = constrainedH;
+						const commitSize = (w, h) => {
+							const [fw, fh] = applyConstraints(w, h);
+							widthWidget.value = fw;
+							heightWidget.value = fh;
 							refreshUIValues();
+							node.setDirtyCanvas(true, true);
+						};
+
+						// PRIORITY 1: explicit size widgets at source
+						for (const pair of [
+							{ w: "width", h: "height" },
+							{ w: "image_width", h: "image_height" },
+							{ w: "output_width", h: "output_height" },
+						]) {
+							const ww = originNode.widgets?.find((x) => x.name === pair.w);
+							const hh = originNode.widgets?.find((x) => x.name === pair.h);
+							const tw = parseInt(ww?.value, 10);
+							const th = parseInt(hh?.value, 10);
+							if (tw > 0 && th > 0) {
+								commitSize(tw, th);
+								return;
+							}
 						}
 
-						node.setDirtyCanvas(true, true);
+						// PRIORITY 2: real file via /view.
+						// First the widget value (current user choice),
+						// then the URL preview is like insurance - we try one by one until the first success.
+						const imgWidget = originNode.widgets?.find(
+							(x) => x.name === "image" || x.name === "upload",
+						);
+						const refs = [
+							parseImageRef(imgWidget?.value),
+							refFromPreview(originNode),
+						].filter(Boolean);
+
+						const tried = new Set();
+						for (const ref of refs) {
+							const url = viewUrl(ref);
+							if (tried.has(url)) continue;
+							tried.add(url);
+							const size = await probeSize(url);
+							if (size) {
+								commitSize(size.w, size.h);
+								return;
+							}
+						}
+
+						// PRIORITY 3: already decoded bitmap preview
+						const im = originNode.imgs?.[0];
+						if (im?.naturalWidth && im?.naturalHeight) {
+							commitSize(im.naturalWidth, im.naturalHeight);
+						}
 					},
 				);
 

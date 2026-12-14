@@ -33,7 +33,7 @@ Built upon the work of the ComfyUI community:
 -   **DA_PromptFormatter:** Inspired by [comfyui_prompt_formatter](https://github.com/younyokel/comfyui_prompt_formatter)
 -   **Controllers V1/V2:** Based on AUNMultiUniversal from [AUN-ComfyUI-Nodes](https://github.com/loz2754/AUN-ComfyUI-Nodes); GroupController includes features from rgthree's feature_group_fast_toggle.js
 -   **Video Previews:** Hint from [ComfyUI-MyLoadVideo](https://github.com/1123156819/comfyui-myloadvideo)
--   **DA_ResolutionSelector:** Inspired by [Comfyui-Resolution-Master](https://github.com/Azornes/Comfyui-Resolution-Master)
+-   **DA_ResolutionSelector:** Inspired by [Comfyui-Resolution-Master](https://github.com/Azornes/Comfyui-Resolution-Master); Getting Image method from [ComfyUI-BBox-AutoRescale](https://github.com/jambread-git/ComfyUI-BBox-AutoRescale)
 -   **DA_AnySwitch:** Inspired by AnySwitch from rgthree
 -   **VideoMakerV2:** Workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)
 -   **DA_SaveImage:** Based on Save Image (Civitai Metadata) by SeeSee from [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata)
