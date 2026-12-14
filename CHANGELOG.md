@@ -1,3 +1,6 @@
+## 4.1.2
+- Changed getting image method for ResolutionSelector
+
 ## 4.1.0
 - Changed logging system.
 - Remade README.
