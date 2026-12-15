@@ -1,5 +1,6 @@
 from . import video_routes  # noqa: F401
 from .civitai_save import DA_SaveImage
+from .create_bounding_boxes import DA_CreateBoundingBoxes
 from .da_anyswitch import DA_AnySwitch
 from .da_group_controller_v2 import DA_GroupController_V2
 from .da_node_controller_v2 import DA_NodeController_V2
@@ -18,6 +19,7 @@ from .video_maker_v2 import VideoMakerV2
 
 NODE_CLASS_MAPPINGS = {
     "DA_AnySwitch": DA_AnySwitch,
+    "DA_CreateBoundingBoxes": DA_CreateBoundingBoxes,
     "DA_DynamicSliderNode": DA_DynamicSliderNode,
     "DA_NodeController_V2": DA_NodeController_V2,
     "DA_GroupController_V2": DA_GroupController_V2,
@@ -37,6 +39,7 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "DA_AnySwitch": "DA_AnySwitch",
+    "DA_CreateBoundingBoxes": "DA_CreateBoundingBoxes",
     "DA_DynamicSliderNode": "Dynamic Slider [Experimental]",
     "DA_ImageComparer": "Image Comparer",
     "DA_NodeController_V2": "DA_NodeController_V2 [BETA]",

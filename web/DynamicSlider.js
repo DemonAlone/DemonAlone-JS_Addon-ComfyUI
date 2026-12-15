@@ -90,8 +90,8 @@ app.registerExtension({
 		const hookUpdate = (w) => {
 			if (!w) return;
 			const orig = w.callback;
-			w.callback = function () {
-				if (orig) orig.apply(this, arguments);
+			w.callback = function (...args) {
+				if (orig) orig.apply(this, args);
 				updateVisibilityAndBounds();
 			};
 		};
@@ -104,10 +104,9 @@ app.registerExtension({
 		hookUpdate(maxFloat);
 		hookUpdate(stepFloat);
 
-		// Subgraph support: onConfigure
 		const originalOnConfigure = node.onConfigure;
-		node.onConfigure = function (_info) {
-			if (originalOnConfigure) originalOnConfigure.apply(this, arguments);
+		node.onConfigure = function (...args) {
+			if (originalOnConfigure) originalOnConfigure.apply(this, args);
 			setTimeout(updateVisibilityAndBounds, 50);
 		};
 

@@ -1,5 +1,9 @@
+## 4.2.0
+- Added DA_CreateBoundingBoxes.
+- Some fixes.
+
 ## 4.1.2
-- Changed getting image method for ResolutionSelector
+- Changed getting image method for ResolutionSelector.
 
 ## 4.1.0
 - Changed logging system.
@@ -7,7 +11,7 @@
 - DynamicSlider fixes.
 
 ## 4.0.0
-- Added LoadVideoNodeV3
+- Added LoadVideoNodeV3.
 - Deleted PresetFload and PresetInt deprecated nodes.
 - Changed README.
 - Changed node labels.
@@ -34,12 +38,12 @@
 - Read Image Resolution function fix for DA_ResolutionSelector. 
 
 ## 3.5.5
-- Moved Endpoints for load_video and load_video_nodes2
+- Moved Endpoints for load_video and load_video_nodes2.
 - Formatting and security fix.
 
 ## 3.5.0
 - Cleanup, formatting and bugfix for python part.
-- Added dependencies and requirements.txt
+- Added dependencies and requirements.txt.
 
 ## 3.4.0
 - Cleanup, formatting and bugfix for JS part.

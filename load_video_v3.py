@@ -1,23 +1,22 @@
+import asyncio
+import fnmatch
+import hashlib
+import logging
 import os
 import re
 import shutil
-import hashlib
-import fnmatch
-import asyncio
-import logging
-
 
 import av
+import folder_paths
 import numpy as np
 import torch
-import folder_paths
 from aiohttp import web
 
 log = logging.getLogger(__name__)
 
 try:
     from server import PromptServer
-except Exception:
+except ImportError:  # BLE001: optional import, server may be absent in some contexts
     PromptServer = None
 
 VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v",
@@ -82,13 +81,16 @@ def _meta(rel):
         aus = next((s for s in c.streams if s.type == "audio"), None)
         if vs is None:
             raise RuntimeError("no video stream")
-        fps = float(vs.average_rate) if vs.average_rate else (float(vs.r_frame_rate) if vs.r_frame_rate else 25.0)
+        fps = float(vs.average_rate) if vs.average_rate else (
+            float(vs.r_frame_rate) if vs.r_frame_rate else 25.0
+        )
         dur = None
         if vs.duration and vs.time_base:
             dur = float(vs.duration * vs.time_base)
         elif c.duration:
             dur = c.duration / av.time_base
-        frames = int(vs.frames) if vs.frames else (int(round(dur * fps)) if dur else 0)
+        # RUF046: round() already returns int, no need to wrap
+        frames = int(vs.frames) if vs.frames else (round(dur * fps) if dur else 0)
         return {
             "width": int(vs.codec_context.width or 0),
             "height": int(vs.codec_context.height or 0),
@@ -120,10 +122,10 @@ def _thumb(rel):
             target = min(2.0, dur * 0.1) if dur > 0 else 0.0
             if target > 0 and vs.time_base:
                 c.seek(int(target / vs.time_base), stream=vs, backward=True)
-        except Exception:
+        except (av.AVError, OSError, ValueError):  # BLE001: narrowed to actual seek errors
             try:
                 c.seek(0)
-            except Exception as e:
+            except (av.AVError, OSError, ValueError) as e:
                 log.debug("myvideo thumb: seek(0) failed for %s (%s)", rel, e)
         for frame in c.decode(vs):
             img = frame.to_image()
@@ -131,7 +133,7 @@ def _thumb(rel):
         if img is None:
             try:
                 c.seek(0)
-            except Exception as e:
+            except (av.AVError, OSError, ValueError) as e:
                 log.debug("myvideo thumb: fallback seek(0) failed for %s (%s)", rel, e)
             for frame in c.decode(vs):
                 img = frame.to_image()
@@ -176,15 +178,17 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
     @routes.get("/myvideo/meta")
     async def mv_meta(request):
         try:
-            return web.json_response(await asyncio.to_thread(_meta, request.query.get("file", "")))
-        except Exception as e:
+            return web.json_response(
+                await asyncio.to_thread(_meta, request.query.get("file", ""))
+            )
+        except Exception as e:  # noqa: BLE001 - convert any error to clean 404 JSON
             return web.json_response({"error": str(e)}, status=404)
 
     @routes.get("/myvideo/thumb")
     async def mv_thumb(request):
         try:
             path = await asyncio.to_thread(_thumb, request.query.get("file", ""))
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure -> 404, never crash aiohttp
             return web.Response(status=404, text="no thumb")
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800"})
 
@@ -192,7 +196,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
     async def mv_file(request):
         try:
             path = _safe(request.query.get("file", ""))
-        except Exception:
+        except Exception:  # noqa: BLE001 - any path error -> 403, never crash aiohttp
             return web.Response(status=403, text="forbidden")
         if not os.path.isfile(path):
             return web.Response(status=404, text="not found")
@@ -230,8 +234,10 @@ class LoadVideoNodeV3:
         return {
             "required": {
                 "video": (names,),
-                "max_frames": ("INT", {"default": 0, "min": 0, "max": 1000000, "step": 1,
-                                       "tooltip": "0 = all frames"}),
+                "max_frames": ("INT", {
+                    "default": 0, "min": 0, "max": 1000000, "step": 1,
+                    "tooltip": "0 = all frames"
+                }),
             }
         }
 
@@ -263,7 +269,7 @@ class LoadVideoNodeV3:
         try:
             st = os.stat(_safe(video))
             return f"{st.st_mtime_ns}-{st.st_size}-{max_frames}"
-        except Exception:
+        except OSError:  # BLE001: os.stat only raises OSError family
             return float("nan")
 
     def load_video(self, video, max_frames):
@@ -288,7 +294,9 @@ class LoadVideoNodeV3:
             for packet in c.demux():
                 if packet.stream is vs:
                     for frame in packet.decode():
-                        frames.append(torch.from_numpy(frame.to_ndarray(format="rgb24")).float().div_(255))
+                        frames.append(
+                            torch.from_numpy(frame.to_ndarray(format="rgb24")).float().div_(255)
+                        )
                         n += 1
                         if max_frames and n >= max_frames:
                             capped = True
@@ -306,6 +314,7 @@ class LoadVideoNodeV3:
 
         if not frames:
             raise RuntimeError("No frames extracted.")
+
         out = torch.stack(frames, 0)
         del frames
 
@@ -313,7 +322,8 @@ class LoadVideoNodeV3:
         if audio_frames:
             wav = np.concatenate(audio_frames, axis=1).astype(np.float32)
             if max_frames and sr:
-                limit = int(round(n / fps * sr))
+                # RUF046: round() already returns int, no need to wrap
+                limit = round(n / fps * sr)
                 if limit > 0 and wav.shape[1] > limit:
                     wav = wav[:, :limit]
             audio = {"waveform": torch.from_numpy(wav).unsqueeze(0), "sample_rate": sr}
