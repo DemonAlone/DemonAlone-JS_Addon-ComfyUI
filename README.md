@@ -26,7 +26,7 @@ A collection of utility nodes for [ComfyUI](https://comfy.org/) that leverage Ja
 -   **DA_PlaySound:** Triggers audio playback on workflow step execution with configurable duration limits.︌ Queue-aware to prevent overlapping sounds.
 
 ### 🎯 Region & Layout Tools
--   **DA_CreateBoundingBoxes**: A unified visual editor for defining image regions. Automatically syncs canvas size with upstream nodes (e.g., **ResolutionSelector**). Supports background image preview and proportional rescaling of boxes when resolution changes. Outputs standard bounding boxes and prompt elements for **Flux/Ideogram** workflows.
+-   **DA_CreateBoundingBoxes**: A unified visual editor for defining image regions. Automatically syncs canvas size with upstream nodes. Supports background image preview and proportional rescaling of boxes when resolution changes. Outputs standard bounding boxes and prompt elements for **Flux/Ideogram** workflows.
 
 ## Credits & Acknowledgments
 
