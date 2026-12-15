@@ -25,6 +25,9 @@ A collection of utility nodes for [ComfyUI](https://comfy.org/) that leverage Ja
 ### 🔊 Audio Feedback
 -   **DA_PlaySound:** Triggers audio playback on workflow step execution with configurable duration limits.︌ Queue-aware to prevent overlapping sounds.
 
+### 🎯 Region & Layout Tools
+-   **DA_CreateBoundingBoxes**: A unified visual editor for defining image regions. Automatically syncs canvas size with upstream nodes (e.g., **ResolutionSelector**). Supports background image preview and proportional rescaling of boxes when resolution changes. Outputs standard bounding boxes and prompt elements for **Flux/Ideogram** workflows.
+
 ## Credits & Acknowledgments
 
 Built upon the work of the ComfyUI community:
@@ -37,5 +40,6 @@ Built upon the work of the ComfyUI community:
 -   **DA_AnySwitch:** Inspired by AnySwitch from rgthree
 -   **VideoMakerV2:** Workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)
 -   **DA_SaveImage:** Based on Save Image (Civitai Metadata) by SeeSee from [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata)
+-   **DA_CreateBoundingBoxes**: Based on [f3k-bbox-nodes](https://github.com/MoistRecognition69/f3k-bbox-nodes1.0) and [ComfyUI-BBox-AutoRescale](https://github.com/jambread-git/ComfyUI-BBox-AutoRescale)
 
 Developed with assistance from **Google Gemini/Gemma**, **Qwen**, and **DeepSeek**.

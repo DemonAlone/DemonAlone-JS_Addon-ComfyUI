@@ -97,7 +97,7 @@ class VideoMakerV2:
         try:
             full_output_folder, filename, counter, subfolder, _ = \
                 folder_paths.get_save_image_path(prefix, base_dir, enc_width, enc_height)
-        except Exception as exc:  # traversal / invalid prefix -> graceful fallback
+        except (OSError, ValueError, TypeError) as exc:  # traversal / invalid prefix -> graceful fallback
             logger.warning("[VideoMakerV2] bad filename_prefix %r (%s); using 'video'", prefix, exc)
             full_output_folder, filename, counter, subfolder, _ = \
                 folder_paths.get_save_image_path("video", base_dir, enc_width, enc_height)

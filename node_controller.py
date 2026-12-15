@@ -127,6 +127,6 @@ class DA_NodeController:
 
             return ()
 
-        except Exception as e:
-            log.error(f"[DA_NodeController] Error: {e}")
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            log.warning(f"[DA_NodeController] Error processing slots: {e}")
             return ()
