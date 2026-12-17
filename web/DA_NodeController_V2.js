@@ -33,6 +33,26 @@ const splitList = (value) => {
 		.filter((s) => s && s !== "0");
 };
 
+// '!Image' -> exact match title
+// 'Image' -> substring (default behavior)
+// '!!Image' -> exact match of title '!Image' (escaping literal '!')
+const parseTitleTarget = (raw) => {
+	const exact = raw.startsWith("!");
+	const value = (exact ? raw.slice(1) : raw).trim().toLowerCase();
+	if (!value) return null; // garbage like '!' or '! ' just ignore
+	return { exact, value, key: (exact ? "!" : "") + value };
+};
+
+const titleHit = (titleLower, needle) =>
+	needle.exact ? titleLower === needle.value : titleLower.includes(needle.value);
+
+const anyTitleHit = (titleLower, needles) => {
+	for (const needle of needles.values()) {
+		if (titleHit(titleLower, needle)) return true;
+	}
+	return false;
+};
+
 // --- 1. Initialize and validate repositories in node.properties ---
 const ensureConfig = (node) => {
 	node.properties = node.properties || {};
@@ -235,8 +255,8 @@ const applyStateToGraph = (node) => {
 	const cfg = ensureConfig(node);
 	const activeIds = new Set();
 	const inactiveIds = new Set();
-	const activeTitles = new Set();
-	const inactiveTitles = new Set();
+	const activeTitles = new Map();
+	const inactiveTitles = new Map();
 
 	for (let i = 0; i < cfg.slotCount; i++) {
 		const slot = cfg.slots.at(i);
@@ -252,12 +272,13 @@ const applyStateToGraph = (node) => {
 					inactiveIds.add(rawTarget);
 				}
 			} else {
-				const lower = rawTarget.toLowerCase();
+				const needle = parseTitleTarget(rawTarget);
+				if (!needle) continue;
 				if (slot.active) {
-					activeTitles.add(lower);
-					inactiveTitles.delete(lower);
-				} else if (!activeTitles.has(lower)) {
-					inactiveTitles.add(lower);
+					activeTitles.set(needle.key, needle);
+					inactiveTitles.delete(needle.key);
+				} else if (!activeTitles.has(needle.key)) {
+					inactiveTitles.set(needle.key, needle);
 				}
 			}
 		}
@@ -289,22 +310,13 @@ const applyStateToGraph = (node) => {
 		for (const graph of graphs) {
 			for (const n of getGraphNodes(graph)) {
 				const idStr = String(n.id);
-				const titleLower = String(n.title || "").toLowerCase();
+				const titleLower = String(n.title || "").trim().toLowerCase();
 
 				let matchedState = null;
 				if (activeIds.has(idStr)) matchedState = true;
 				else if (inactiveIds.has(idStr)) matchedState = false;
-				else if (
-					Array.from(activeTitles).some((needle) => titleLower.includes(needle))
-				) {
-					matchedState = true;
-				} else if (
-					Array.from(inactiveTitles).some((needle) =>
-						titleLower.includes(needle),
-					)
-				) {
-					matchedState = false;
-				}
+				else if (anyTitleHit(titleLower, activeTitles)) matchedState = true;
+				else if (anyTitleHit(titleLower, inactiveTitles)) matchedState = false;
 
 				if (matchedState !== null) {
 					forEachNodeAndInner(n, (target) =>
@@ -334,6 +346,10 @@ const syncFromGraph = (node) => {
 		const slot = cfg.slots.at(i);
 		const targets = splitList(slot.targets);
 		if (!targets.length) continue;
+				const needles =
+			slot.targetType === "Title"
+				? targets.map(parseTitleTarget).filter(Boolean)
+				: [];
 
 		let total = 0;
 		let disabled = 0;
@@ -342,10 +358,8 @@ const syncFromGraph = (node) => {
 			const match =
 				slot.targetType === "ID"
 					? targets.includes(String(n.id))
-					: targets.some((t) =>
-							String(n.title || "")
-								.toLowerCase()
-								.includes(t.toLowerCase()),
+					: needles.some((nd) =>
+							titleHit(String(n.title || "").trim().toLowerCase(), nd),
 						);
 			if (match) {
 				total++;

@@ -1,3 +1,6 @@
+## 4.2.8
+- Added ! symbol to enforce exact match in Title mode for group and node names (DA_GroupController_V2, DA_NodeController_V2)
+
 ## 4.2.4
 - Added fallback and converting RGBA for JPG in Save Image (Civitai Metadata) node.
 

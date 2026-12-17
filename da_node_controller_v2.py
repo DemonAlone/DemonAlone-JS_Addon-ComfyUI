@@ -13,7 +13,8 @@ class DA_NodeController_V2:
     OUTPUT_NODE = True
     DESCRIPTION = (
         "DA Node Controller V2: Pure JS/Properties architecture. "
-        "Use context menu to switch between Full and Compact modes."
+        "Use context menu to switch between Full and Compact modes. "
+        "Title targets: 'Image' = contains, '!Image' = exact title, '!!Image' = literal '!Image'."
     )
 
     @classmethod
