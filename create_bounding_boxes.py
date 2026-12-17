@@ -87,8 +87,8 @@ class DA_CreateBoundingBoxes:
     FUNCTION = "execute"
     OUTPUT_NODE = True
 
-    RETURN_TYPES = ("IMAGE", BBOX_TYPE, ARRAY_TYPE)
-    RETURN_NAMES = ("preview", "bboxes", "elements")
+    RETURN_TYPES = ("IMAGE", BBOX_TYPE, ARRAY_TYPE, "INT", "INT")
+    RETURN_NAMES = ("preview", "bboxes", "elements", "width", "height")
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -233,6 +233,8 @@ class DA_CreateBoundingBoxes:
                 preview,
                 fractions_to_bbox_frame(regions, width, height),
                 build_elements(regions),
+                width,
+                height,
             ),
         }
 
