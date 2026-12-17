@@ -14,6 +14,8 @@ class DA_GroupController_V2:
     DESCRIPTION = (
         "DA Group Controller V2: Pure JS/Properties architecture. "
         "Manages node groups by Title (display name). "
+        "Targets: 'Group' = contains, '!Group' = exact title, "
+        "'*Group' = force contains, '!!Group' = literal '!Group'. "
         "Use context menu to switch between Full and Compact modes."
     )
 

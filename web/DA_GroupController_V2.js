@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 
-console.log("[DA_GroupController_v2]  loaded");
+console.log("[DA_GroupController_v2] loaded");
 
 const MAX_SLOTS = 20;
 const LIST_SPLITTER = /[,;]+/;
@@ -12,11 +12,16 @@ const NODE_MODES = {
 
 const VALID_MODES = ["Bypass", "Mute"];
 const VALID_RESTRICTIONS = ["default", "max one", "always one"];
-
 const OFF_LABELS = { Bypass: "Bypass 🔴", Mute: "Mute 🔇" };
 const ON_LABELS = { Bypass: "Active 🟢", Mute: "Active 🟢" };
-
 const MIN_WIDTH = 210;
+const SELF_TYPE = "DA_GroupController_V2";
+
+// Backward compatibility switch for group name matching.
+// false -> "Group" = contains, "!Group" = exact (same syntax as DA_NodeController_V2)
+// true  -> "Group" = exact (legacy group behaviour), "*Group" = contains
+
+const GROUP_DEFAULT_EXACT = false;
 
 const clampInt = (val, min = 1, max = MAX_SLOTS) => {
 	const num = Number(val);
@@ -32,11 +37,38 @@ const splitList = (value) => {
 		.filter(Boolean);
 };
 
-// --- 1. Инициализация и валидация хранилища ---
+// Target syntax:
+// "Group"   -> default mode (contains, or exact when GROUP_DEFAULT_EXACT is true)
+// "!Group"  -> exact group title
+// "*Group"  -> contains
+// "!!Group" -> exact title "!Group" (escaping of a literal '!')
+const parseGroupTarget = (raw) => {
+	let rest = String(raw ?? "");
+	let exact = GROUP_DEFAULT_EXACT;
+	if (rest.startsWith("!")) {
+		exact = true;
+		rest = rest.slice(1);
+	} else if (rest.startsWith("*")) {
+		exact = false;
+		rest = rest.slice(1);
+	}
+	const value = rest.trim().toLowerCase();
+	if (!value) return null; // junk like "!" or "*" is ignored
+	return { exact, value, key: (exact ? "!" : "*") + value };
+};
+
+const groupTitleMatches = (titleLower, needle) =>
+	needle.exact ? titleLower === needle.value : titleLower.includes(needle.value);
+
+const slotNeedles = (slot) => {
+	if (!slot) return [];
+	return splitList(slot.targets).map(parseGroupTarget).filter(Boolean);
+};
+
+// --- 1. Initialize and validate storage ---
 const ensureConfig = (node) => {
 	node.properties = node.properties || {};
 	const p = node.properties;
-
 	if (typeof p.compactMode !== "boolean") p.compactMode = false;
 	if (!VALID_MODES.includes(p.mode)) p.mode = "Bypass";
 	p.slotCount = clampInt(p.slotCount ?? 3, 1, MAX_SLOTS);
@@ -48,9 +80,7 @@ const ensureConfig = (node) => {
 		p.savedWidth = 280;
 	}
 	p.extraHeight = 0;
-
 	const defaultActive = p.toggleRestriction === "default";
-
 	if (!Array.isArray(p.slots)) p.slots = [];
 	for (let i = 0; i < MAX_SLOTS; i++) {
 		const s = p.slots.at(i) || {};
@@ -63,13 +93,23 @@ const ensureConfig = (node) => {
 	return p;
 };
 
-// Forcefully read values ​​from active widgets (saves from Vue input bugs in Nodes 2.0)
+const hasAnyTargets = (node) => {
+	const cfg = ensureConfig(node);
+	for (let i = 0; i < cfg.slotCount; i++) {
+		if (slotNeedles(cfg.slots.at(i)).length) return true;
+	}
+	return false;
+};
+
+const isBusy = (node) =>
+	Boolean(node?.__DG_applying || node?.configuring || node?.__DG_configuring);
+
+// Forcefully read values from active widgets (saves from Vue input bugs in Nodes 2.0)
 const syncConfigToWidgets = (node) => {
 	if (!node || !Array.isArray(node.widgets)) return;
 	const cfg = ensureConfig(node);
 	const offLabel = OFF_LABELS[cfg.mode] || OFF_LABELS.Bypass;
 	const onLabel = ON_LABELS[cfg.mode] || "Active 🟢";
-
 	for (const w of node.widgets) {
 		if (!w) continue;
 		if (w.name === "mode") w.value = cfg.mode;
@@ -110,12 +150,22 @@ const flushInputsToConfig = (node) => {
 	}
 };
 
-// --- 2. Search for graphs, geometry groups, and nested nodes ---
+// --- 2. Graph traversal ---
 const getGraphNodes = (graph) => {
 	if (!graph) return [];
 	const raw = graph._nodes || graph.nodes;
 	if (Array.isArray(raw)) return raw;
-	if (raw instanceof Map || raw instanceof Set) return Array.from(raw.values());
+	if (raw instanceof Map) return Array.from(raw.values());
+	if (raw instanceof Set) return Array.from(raw);
+	return [];
+};
+
+const getGraphGroups = (graph) => {
+	if (!graph) return [];
+	const raw = graph.groups || graph._groups;
+	if (Array.isArray(raw)) return raw;
+	if (raw instanceof Map) return Array.from(raw.values());
+	if (raw instanceof Set) return Array.from(raw);
 	return [];
 };
 
@@ -130,7 +180,6 @@ const getAllGraphs = (root) => {
 		if (!graph || seen.has(graph)) return;
 		seen.add(graph);
 		result.push(graph);
-
 		const collections = [graph.graphs, graph.subgraphs, graph._subgraphs];
 		for (const col of collections) {
 			if (!col) continue;
@@ -138,7 +187,6 @@ const getAllGraphs = (root) => {
 			else if (col instanceof Map || col instanceof Set) col.forEach(visit);
 			else if (typeof col === "object") Object.values(col).forEach(visit);
 		}
-
 		for (const node of getGraphNodes(graph)) {
 			const inner = [
 				node?.getInnerGraph?.(),
@@ -162,7 +210,6 @@ const forEachNodeAndInner = (node, visitor, visited = new Set()) => {
 	if (!node || visited.has(node)) return;
 	visited.add(node);
 	visitor(node);
-
 	const inner = [
 		node?.getInnerGraph?.(),
 		node?.subgraph,
@@ -184,78 +231,179 @@ const forEachNodeAndInner = (node, visitor, visited = new Set()) => {
 	}
 };
 
-const getNodesInGroupAcrossGraphs = (groupName) => {
-	if (!groupName) return [];
-	const needle = String(groupName).trim().toLowerCase();
-	if (!needle) return [];
+// --- 2b. Bulletproof geometry reading ---
+// Coordinates may arrive as Array, Float32Array, a Vue proxy around either,
+// a Point instance or a plain {x, y} object. Never fall back to a silent zero.
+const toNum = (v) => {
+	if (v == null || v === "" || typeof v === "boolean") return null;
+	const n = Number(v);
+	return Number.isFinite(n) ? n : null;
+};
 
-	const matchedNodes = [];
-	const graphs = getAllGraphs(app.graph);
+const readComponent = (src, index, keys) => {
+	if (src == null) return null;
+	try {
+		if (typeof src.at === "function") {
+			const v = toNum(src.at(index));
+			if (v !== null) return v;
+		}
+	} catch (_) {}
+	try {
+		const v = toNum(src[index]);
+		if (v !== null) return v;
+	} catch (_) {}
+	for (const key of keys) {
+		try {
+			const v = toNum(src[key]);
+			if (v !== null) return v;
+		} catch (_) {}
+	}
+	return null;
+};
 
-	for (const graph of graphs) {
-		const groups = Array.isArray(graph.groups)
-			? graph.groups
-			: Array.isArray(graph._groups)
-				? graph._groups
-				: [];
+const readRect4 = (src) => {
+	if (!src) return null;
+	const x = readComponent(src, 0, ["x", "left"]);
+	const y = readComponent(src, 1, ["y", "top"]);
+	const w = readComponent(src, 2, ["width", "w"]);
+	const h = readComponent(src, 3, ["height", "h"]);
+	if (x === null || y === null || w === null || h === null) return null;
+	return [x, y, w, h];
+};
 
-		const matchingGroups = groups.filter(
-			(g) =>
-				String(g?.title || g?.name || "")
-					.trim()
-					.toLowerCase() === needle,
-		);
+const readPair = (src, keysX, keysY) => {
+	if (!src) return null;
+	const x = readComponent(src, 0, keysX);
+	const y = readComponent(src, 1, keysY);
+	if (x === null || y === null) return null;
+	return [x, y];
+};
 
-		if (!matchingGroups.length) continue;
+const readGroupRect = (group) => {
+	if (!group) return null;
+	const direct = [
+		group._bounding,
+		group.boundingRect,
+		group.bounding,
+		group.rect,
+		group,
+	];
+	for (const candidate of direct) {
+		const r = readRect4(candidate);
+		if (r) return r;
+	}
+	const pos = readPair(group._pos || group.pos, ["x", "left"], ["y", "top"]);
+	const size = readPair(
+		group._size || group.size,
+		["width", "w"],
+		["height", "h"],
+	);
+	if (pos && size) return [pos[0], pos[1], size[0], size[1]];
+	return null;
+};
 
+const readNodeRect = (node) => {
+	if (!node) return null;
+	if (typeof node.getBounding === "function") {
+		try {
+			const out = new Float32Array(4);
+			node.getBounding(out);
+			const r = readRect4(out);
+			if (r) return r;
+		} catch (_) {}
+	}
+	const cached = readRect4(node.boundingRect);
+	if (cached) return cached;
+	const pos = readPair(node.pos || node._pos, ["x", "left"], ["y", "top"]);
+	const size = readPair(
+		node.size || node._size,
+		["width", "w"],
+		["height", "h"],
+	);
+	if (pos && size) return [pos[0], pos[1], size[0], size[1]];
+	return null;
+};
+
+const rectsOverlap = (a, b) =>
+	a[0] < b[0] + b[2] &&
+	a[0] + a[2] > b[0] &&
+	a[1] < b[1] + b[3] &&
+	a[1] + a[3] > b[1];
+
+const centerInside = (rect, nodeRect) => {
+	const cx = nodeRect[0] + nodeRect[2] / 2;
+	const cy = nodeRect[1] + nodeRect[3] / 2;
+	return (
+		cx >= rect[0] &&
+		cx <= rect[0] + rect[2] &&
+		cy >= rect[1] &&
+		cy <= rect[1] + rect[3]
+	);
+};
+
+// Native membership from litegraph itself, when the frontend exposes it
+const readNativeGroupNodes = (group) => {
+	try {
+		if (typeof group.recomputeInsideNodes === "function") {
+			group.recomputeInsideNodes();
+		}
+	} catch (_) {}
+	const list = group._nodes || group.nodes || group.children;
+	if (Array.isArray(list)) return list;
+	if (list instanceof Set) return Array.from(list);
+	if (list instanceof Map) return Array.from(list.values());
+	return null;
+};
+
+// One snapshot per pass: [{ titleLower, nodes: [...] }, ...]
+const collectGroupEntries = () => {
+	const entries = [];
+	for (const graph of getAllGraphs(app.graph)) {
+		const groups = getGraphGroups(graph);
+		if (!groups.length) continue;
 		const allNodes = getGraphNodes(graph);
-
-		for (const group of matchingGroups) {
-			let gx = 0;
-			let gy = 0;
-			let gw = 0;
-			let gh = 0;
-
-			const rect = group._bounding;
-			if (Array.isArray(rect) || ArrayBuffer.isView(rect)) {
-				gx = Number(rect.at(0)) || 0;
-				gy = Number(rect.at(1)) || 0;
-				gw = Number(rect.at(2)) || 0;
-				gh = Number(rect.at(3)) || 0;
-			} else if (rect && typeof rect === "object" && rect.x !== undefined) {
-				gx = Number(rect.x) || 0;
-				gy = Number(rect.y) || 0;
-				gw = Number(rect.width ?? rect.w) || 0;
-				gh = Number(rect.height ?? rect.h) || 0;
-			} else {
-				const pos = group._pos || group.pos || [0, 0];
-				const size = group._size || group.size || [0, 0];
-				gx = Number(pos.at(0)) || 0;
-				gy = Number(pos.at(1)) || 0;
-				gw = Number(size.at(0)) || 0;
-				gh = Number(size.at(1)) || 0;
+		for (const group of groups) {
+			if (!group) continue;
+			const titleLower = String(group.title || group.name || "")
+				.trim()
+				.toLowerCase();
+			if (!titleLower) continue;
+			const rect = readGroupRect(group);
+			const members = new Set();
+			const native = readNativeGroupNodes(group);
+			if (native) {
+				for (const n of native) if (n) members.add(n);
 			}
-
-			for (const node of allNodes) {
-				if (node.type === "DA_GroupController_V2") continue;
-				const nodePos = node.pos || node._pos || [0, 0];
-				const nodeSize = node.size || node._size || [0, 0];
-				const nx = Number(nodePos.at(0)) || 0;
-				const ny = Number(nodePos.at(1)) || 0;
-				const nw = Number(nodeSize.at(0)) || 0;
-				const nh = Number(nodeSize.at(1)) || 0;
-
-				const overlapX = nx < gx + gw && nx + nw > gx;
-				const overlapY = ny < gy + gh && ny + nh > gy;
-				if (overlapX && overlapY) {
-					matchedNodes.push(node);
+			if (rect && rect[2] > 0 && rect[3] > 0) {
+				for (const node of allNodes) {
+					const nr = readNodeRect(node);
+					if (!nr) continue;
+					if (rectsOverlap(rect, nr) || centerInside(rect, nr))
+						members.add(node);
 				}
 			}
+			const nodes = Array.from(members).filter(
+				(n) => n && n.type !== SELF_TYPE,
+			);
+			entries.push({ titleLower, nodes });
 		}
 	}
-
-	return matchedNodes;
+	return entries;
 };
+
+// Accepts a raw string or a parsed needle; returns deduplicated nodes.
+const getNodesInGroupAcrossGraphs = (target, entries = null) => {
+	const needle = typeof target === "string" ? parseGroupTarget(target) : target;
+	if (!needle) return [];
+	const index = entries || collectGroupEntries();
+	const matched = new Set();
+	for (const entry of index) {
+		if (!groupTitleMatches(entry.titleLower, needle)) continue;
+		for (const n of entry.nodes) matched.add(n);
+	}
+	return Array.from(matched);
+};
+
 // --- 3. Applying states to target Groups ---
 const buildStatePayload = (node) => {
 	const cfg = ensureConfig(node);
@@ -297,21 +445,17 @@ const applyStateToGraph = (node) => {
 	flushInputsToConfig(node);
 	syncStorage(node);
 	const cfg = ensureConfig(node);
-	const activeGroups = new Set();
-	const inactiveGroups = new Set();
+	const activeGroups = new Map(); // key -> needle
+	const inactiveGroups = new Map();
 
 	for (let i = 0; i < cfg.slotCount; i++) {
 		const slot = cfg.slots.at(i);
-		const targets = splitList(slot.targets);
-		if (!targets.length) continue;
-
-		for (const rawTarget of targets) {
-			const lower = rawTarget.toLowerCase();
+		for (const needle of slotNeedles(slot)) {
 			if (slot.active) {
-				activeGroups.add(lower);
-				inactiveGroups.delete(lower);
-			} else if (!activeGroups.has(lower)) {
-				inactiveGroups.add(lower);
+				activeGroups.set(needle.key, needle);
+				inactiveGroups.delete(needle.key);
+			} else if (!activeGroups.has(needle.key)) {
+				inactiveGroups.set(needle.key, needle);
 			}
 		}
 	}
@@ -320,7 +464,7 @@ const applyStateToGraph = (node) => {
 
 	const disabledMode =
 		cfg.mode === "Mute" ? NODE_MODES.NEVER : NODE_MODES.BYPASS;
-
+	const entries = collectGroupEntries();
 	node.__DG_applying = true;
 	try {
 		const setTargetMode = (targetNode, isActive) => {
@@ -332,58 +476,59 @@ const applyStateToGraph = (node) => {
 		};
 
 		// First disable inactive groups, then enable active ones (enable priority)
-		for (const groupName of inactiveGroups) {
-			if (activeGroups.has(groupName)) continue;
-			const nodes = getNodesInGroupAcrossGraphs(groupName);
+		for (const [key, needle] of inactiveGroups) {
+			if (activeGroups.has(key)) continue;
+			const nodes = getNodesInGroupAcrossGraphs(needle, entries);
 			for (const n of nodes) {
 				forEachNodeAndInner(n, (target) => setTargetMode(target, false));
 			}
 		}
-
-		for (const groupName of activeGroups) {
-			const nodes = getNodesInGroupAcrossGraphs(groupName);
+		for (const needle of activeGroups.values()) {
+			const nodes = getNodesInGroupAcrossGraphs(needle, entries);
 			for (const n of nodes) {
 				forEachNodeAndInner(n, (target) => setTargetMode(target, true));
 			}
 		}
-
 		app.graph?.change?.();
 		app.graph?.setDirtyCanvas?.(true, true);
+		app.canvas?.setDirty?.(true, true);
 	} finally {
 		node.__DG_applying = false;
 	}
 };
 
 // --- 4. Reverse synchronization: if the nodes in the graph were switched manually ---
-const syncFromGraph = (node) => {
-	if (!node || node.__DG_applying || node.configuring) return;
+const syncFromGraph = (node, entries = null) => {
+	if (!node || isBusy(node)) return;
 	const cfg = ensureConfig(node);
 	const disabledMode =
 		cfg.mode === "Mute" ? NODE_MODES.NEVER : NODE_MODES.BYPASS;
 
-	let changed = false;
+	const jobs = [];
 	for (let i = 0; i < cfg.slotCount; i++) {
 		const slot = cfg.slots.at(i);
-		const targets = splitList(slot.targets);
-		if (!targets.length) continue;
+		const needles = slotNeedles(slot);
+		if (needles.length) jobs.push({ slot, needles });
+	}
+	if (!jobs.length) return;
 
-		let total = 0;
-		let disabled = 0;
-
-		for (const groupName of targets) {
-			const nodes = getNodesInGroupAcrossGraphs(groupName);
-			for (const n of nodes) {
-				total++;
-				if (n.mode === disabledMode) disabled++;
-			}
+	const index = entries || collectGroupEntries();
+	let changed = false;
+	for (const { slot, needles } of jobs) {
+		const matched = new Set();
+		for (const needle of needles) {
+			for (const n of getNodesInGroupAcrossGraphs(needle, index))
+				matched.add(n);
 		}
-
-		if (total > 0) {
-			const shouldBeActive = disabled === 0;
-			if (slot.active !== shouldBeActive) {
-				slot.active = shouldBeActive;
-				changed = true;
-			}
+		if (!matched.size) continue;
+		let disabled = 0;
+		for (const n of matched) {
+			if (n.mode === disabledMode) disabled++;
+		}
+		const shouldBeActive = disabled === 0;
+		if (slot.active !== shouldBeActive) {
+			slot.active = shouldBeActive;
+			changed = true;
 		}
 	}
 
@@ -396,7 +541,6 @@ const syncFromGraph = (node) => {
 // --- 5. Switch restrictions (max one / always one) ---
 const applyRestrictionRules = (cfg, changedIndex, nextValue) => {
 	const restriction = cfg.toggleRestriction;
-
 	if (!nextValue && restriction === "always one") {
 		const anyOtherOn = cfg.slots
 			.slice(0, cfg.slotCount)
@@ -406,9 +550,7 @@ const applyRestrictionRules = (cfg, changedIndex, nextValue) => {
 			return;
 		}
 	}
-
 	cfg.slots[changedIndex].active = Boolean(nextValue);
-
 	if (
 		nextValue &&
 		(restriction === "max one" || restriction === "always one")
@@ -450,7 +592,6 @@ const updateNodeDimensions = (node) => {
 	const cfg = ensureConfig(node);
 	const width = Math.max(MIN_WIDTH, cfg.savedWidth || 280);
 	const height = getExactHeight(node);
-
 	node.__DG_internalResize = true;
 	try {
 		if (typeof node.setSize === "function") {
@@ -478,6 +619,7 @@ const rebuildWidgets = (node) => {
 		const anyOn = cfg.slots.slice(0, cfg.slotCount).some((s) => s.active);
 		if (!anyOn && cfg.slotCount > 0) cfg.slots[0].active = true;
 	}
+
 	// Clear the array without losing the reference to the array object itself (important for Vue reactivity)
 	if (Array.isArray(node.widgets)) {
 		node.widgets.length = 0;
@@ -577,7 +719,6 @@ const rebuildWidgets = (node) => {
 		cfg.toggleRestriction === "default" &&
 		cfg.slotCount > 1 &&
 		(!isCompact || cfg.showAllSwitch);
-
 	if (showBatchButtons) {
 		node.addWidget("button", "None", null, () => {
 			flushInputsToConfig(node);
@@ -598,11 +739,9 @@ const rebuildWidgets = (node) => {
 	// Slots
 	for (let i = 0; i < cfg.slotCount; i++) {
 		const slot = cfg.slots.at(i);
-		const hasTargets = splitList(slot.targets).length > 0;
-
+		const hasTargets = slotNeedles(slot).length > 0;
 		// In compact mode, show only configured slots
 		if (isCompact && !hasTargets) continue;
-
 		const displayName = slot.label.trim() || `Slot ${i + 1}`;
 		const toggleWidget = node.addWidget(
 			"toggle",
@@ -644,37 +783,50 @@ const rebuildWidgets = (node) => {
 			trgW.value = slot.targets;
 		}
 	}
+
 	syncStorage(node);
 	updateNodeDimensions(node);
 	// Second pass on next frame to prevent Nodes 2.0 Vue wrapper from leaving extra bottom space
 	requestAnimationFrame(() => updateNodeDimensions(node));
 	node.setDirtyCanvas?.(true, true);
 };
+
 const bindGraphChangeHook = (graph) => {
 	if (!graph || graph.__DG_changeHooked) return;
 	graph.__DG_changeHooked = true;
 	const origChange = graph.change;
 	graph.change = function (...args) {
 		const res = origChange?.apply(this, args);
+		const controllers = [];
 		for (const g of getAllGraphs(app.graph)) {
 			for (const n of getGraphNodes(g)) {
-				if (n.type === "DA_GroupController_V2") syncFromGraph(n);
+				if (n.type === SELF_TYPE) controllers.push(n);
 			}
+		}
+		const pending = controllers.filter(
+			(n) => !isBusy(n) && hasAnyTargets(n),
+		);
+		if (pending.length) {
+			// One geometry snapshot shared by every controller in this tick
+			const entries = collectGroupEntries();
+			for (const n of pending) syncFromGraph(n, entries);
 		}
 		return res;
 	};
 };
+
 // --- 7. Registering an extension ---
 app.registerExtension({
 	name: "DA_GroupController_V2",
 	async beforeRegisterNodeDef(nodeType, nodeData) {
-		if (nodeData?.name !== "DA_GroupController_V2") return;
+		if (nodeData?.name !== SELF_TYPE) return;
 		nodeType.prototype.serialize_widgets = false;
-		// Always return minimum required dimensions so Legacy LiteGraph allows shrinking back
 
+		// Always return minimum required dimensions so Legacy LiteGraph allows shrinking back
 		nodeType.prototype.computeSize = function () {
 			return [MIN_WIDTH, getExactHeight(this)];
 		};
+
 		const origOnSerialize = nodeType.prototype.onSerialize;
 		nodeType.prototype.onSerialize = function (data, ...args) {
 			origOnSerialize?.call(this, data, ...args);
@@ -702,22 +854,17 @@ app.registerExtension({
 				info.widgets_values = [];
 			}
 			if (savedJson) restoreStorage(this, savedJson);
-
 			origConfigure?.call(this, info, ...args);
 			this.serialize_widgets = false;
-
 			if (savedJson) restoreStorage(this, savedJson);
 			else restoreStorage(this);
-
 			if (info?.size && typeof info.size.length === "number") {
 				const w = Number(info.size.at(0));
 				if (Number.isFinite(w) && w >= MIN_WIDTH) {
 					ensureConfig(this).savedWidth = Math.round(w);
 				}
 			}
-
 			rebuildWidgets(this);
-
 			setTimeout(() => {
 				if (savedJson) restoreStorage(this, savedJson);
 				rebuildWidgets(this);
@@ -739,7 +886,6 @@ app.registerExtension({
 			if (!size || typeof size.length !== "number" || size.length < 2) return;
 			const cfg = ensureConfig(this);
 			const exactH = getExactHeight(this);
-
 			if (this.__DG_internalResize || this.__DG_configuring) {
 				const targetW = Math.max(MIN_WIDTH, cfg.savedWidth || 280);
 				if (typeof size.set === "function") {
@@ -760,8 +906,9 @@ app.registerExtension({
 			syncStorage(this);
 		};
 	},
+
 	getNodeMenuItems(node) {
-		if (node?.type !== "DA_GroupController_V2") return [];
+		if (node?.type !== SELF_TYPE) return [];
 		flushInputsToConfig(node);
 		syncStorage(node);
 		const cfg = ensureConfig(node);
@@ -786,7 +933,7 @@ app.registerExtension({
 			if (app.graph) bindGraphChangeHook(app.graph);
 			for (const g of getAllGraphs(app.graph)) {
 				for (const n of getGraphNodes(g)) {
-					if (n.type === "DA_GroupController_V2") {
+					if (n.type === SELF_TYPE) {
 						restoreStorage(n);
 						rebuildWidgets(n);
 					}
