@@ -1,3 +1,6 @@
+## 4.2.2
+- Added Width and Height output for DA_CreateBoundingBoxes
+
 ## 4.2.0
 - Added DA_CreateBoundingBoxes.
 - Some fixes.
