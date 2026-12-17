@@ -64,6 +64,17 @@ def _jpeg_exif_bytes(img, user_comment):
 @staticmethod
 def _save_jpeg(img, path, parameters_text, quality):
     quality = max(1, min(100, int(quality)))
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        log.warning(
+            "[Civitai Metadata] JPEG does not support alpha channel (mode=%s); "
+            "dropping alpha and converting to RGB for %s",
+            img.mode,
+            path,
+        )
+        img = img.convert("RGB")
+    elif img.mode != "RGB":
+        img = img.convert("RGB")
+
     if parameters_text:
         user_comment = b"UNICODE\x00" + parameters_text.encode("utf-16-be")
         exif_bytes = _jpeg_exif_bytes(img, user_comment)
