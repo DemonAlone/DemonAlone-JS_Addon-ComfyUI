@@ -1,5 +1,8 @@
+## 4.2.4
+- Added fallback and converting RGBA for JPG in Save Image (Civitai Metadata) node.
+
 ## 4.2.2
-- Added Width and Height output for DA_CreateBoundingBoxes
+- Added Width and Height output for DA_CreateBoundingBoxes.
 
 ## 4.2.0
 - Added DA_CreateBoundingBoxes.
