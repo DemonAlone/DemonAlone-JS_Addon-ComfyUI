@@ -8,6 +8,7 @@ A collection of utility nodes for [ComfyUI](https://comfy.org/) that leverage Ja
 
 ### 🎬 Video Pipeline
 -   **LoadVideoNodeV3:** Drag-and-drop video loading (MP4, AVI, MOV, MKV, WebM) with built-in preview player showing resolution,︃ FPS, and frame count in real-time. Outputs IMAGE batch + audio/metadata. Replaces deprecated V1/V2 loaders (to be removed in v6.0.0).
+-   **LoadVideoNodeLink:** Lazy video loading returning a VIDEO reference (VideoFromFile). Zero frame decoding or RAM usage at load time; passes the file directly to core nodes for efficient remuxing or on-demand processing.
 -   **VideoMakerV2:** Server-side MP4 encoding via PyAV with progress tracking, optional workflow embedding, and temp/permanent output paths.
 
 ### 🔄 Dynamic Routing & Logic
