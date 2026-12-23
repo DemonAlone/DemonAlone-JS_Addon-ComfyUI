@@ -58,7 +58,9 @@ const parseGroupTarget = (raw) => {
 };
 
 const groupTitleMatches = (titleLower, needle) =>
-	needle.exact ? titleLower === needle.value : titleLower.includes(needle.value);
+	needle.exact
+		? titleLower === needle.value
+		: titleLower.includes(needle.value);
 
 const slotNeedles = (slot) => {
 	if (!slot) return [];
@@ -803,9 +805,7 @@ const bindGraphChangeHook = (graph) => {
 				if (n.type === SELF_TYPE) controllers.push(n);
 			}
 		}
-		const pending = controllers.filter(
-			(n) => !isBusy(n) && hasAnyTargets(n),
-		);
+		const pending = controllers.filter((n) => !isBusy(n) && hasAnyTargets(n));
 		if (pending.length) {
 			// One geometry snapshot shared by every controller in this tick
 			const entries = collectGroupEntries();
