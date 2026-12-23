@@ -552,7 +552,10 @@ app.registerExtension({
 			const fd = new FormData();
 			fd.append("file", file);
 			try {
-				const r = await fetch("/loadvideolink/upload", { method: "POST", body: fd });
+				const r = await fetch("/loadvideolink/upload", {
+					method: "POST",
+					body: fd,
+				});
 				const j = await r.json().catch(() => null);
 				if (!r.ok || !j?.name) throw new Error(j?.error || "upload failed");
 				metaCache.delete(j.name);
