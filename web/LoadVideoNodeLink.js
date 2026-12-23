@@ -7,7 +7,7 @@ const PER_PAGE = 24;
 const BOTTOM_PAD = 8;
 const TITLE_FALLBACK = 30;
 const BROWSER_OK = new Set(["mp4", "webm", "mov", "m4v", "ogv", "mkv"]);
-const STYLE_ID = "myvideo4-style";
+const STYLE_ID = "loadvideolink-style";
 
 const CSS = `.mv4-root,.mv4-pop{ --ink:#070a0f;--surf:#111823;--surf2:#18222f;--line:#26343f;--txt:#dce7f0;--dim:#8298ab; --cy:#22d3ee;--vi:#8b5cf6;--am:#f7b23b;--mg:#ff3d81;--gr:#3ddc84; font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--txt); }
 .mv4-root{width:100%;height:100%;flex:1 1 0px;min-width:0;min-height:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
@@ -97,7 +97,7 @@ const metaFlight = new Map();
 function getMeta(file) {
 	if (metaCache.has(file)) return Promise.resolve(metaCache.get(file));
 	if (metaFlight.has(file)) return metaFlight.get(file);
-	const p = fetch(`/myvideo4/meta?file=${encodeURIComponent(file)}`)
+	const p = fetch(`/loadvideolink/meta?file=${encodeURIComponent(file)}`)
 		.then((r) => (r.ok ? r.json() : null))
 		.then((j) => (j && !j.error ? j : null))
 		.catch(() => null)
@@ -112,10 +112,16 @@ function getMeta(file) {
 let listCache = null;
 function getList(force) {
 	if (listCache && !force) return Promise.resolve(listCache);
-	return fetch("/myvideolink/list")
-		.then((r) => (r.ok ? r.json() : null))
+	return fetch("/loadvideolink/list")
+		.then((r) => {
+			if (!r.ok) throw new Error(`list HTTP ${r.status}`);
+			return r.json();
+		})
 		.then((j) => (listCache = j?.files ?? []))
-		.catch(() => (listCache = listCache ?? []));
+		.catch((e) => {
+			console.warn("[LoadVideoNodeLink] list failed:", e);
+			return listCache ?? []; // don't erase the old cache, don't cache a crash
+		});
 }
 
 const FILM = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.4"> <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M7 4.5v15M17 4.5v15M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5"/></svg>`;
@@ -434,7 +440,7 @@ app.registerExtension({
 			try {
 				w.callback?.call(w, name, app.canvas, node);
 			} catch (err) {
-				console.warn("[LoadVideo v4] callback", err);
+				console.warn("[LoadVideoNodeLink] callback", err);
 			}
 			update();
 		}
@@ -477,7 +483,7 @@ app.registerExtension({
 			video.style.visibility = "visible";
 			if (video.dataset.f !== f) {
 				video.dataset.f = f;
-				video.src = `/myvideo4/file?file=${encodeURIComponent(f)}`;
+				video.src = `/loadvideolink/file?file=${encodeURIComponent(f)}`;
 				video.load();
 			}
 			setBadge(
@@ -546,7 +552,7 @@ app.registerExtension({
 			const fd = new FormData();
 			fd.append("file", file);
 			try {
-				const r = await fetch("/myvideo4/upload", { method: "POST", body: fd });
+				const r = await fetch("/loadvideolink/upload", { method: "POST", body: fd });
 				const j = await r.json().catch(() => null);
 				if (!r.ok || !j?.name) throw new Error(j?.error || "upload failed");
 				metaCache.delete(j.name);
@@ -555,7 +561,7 @@ app.registerExtension({
 				say("Uploaded", "ok");
 			} catch (err) {
 				say("Upload failed", "err");
-				console.warn("[LoadVideoV4]", err);
+				console.warn("[LoadVideoNodeLink]", err);
 			}
 		}
 		bUp.onclick = () => fileInput.click();
@@ -708,7 +714,7 @@ app.registerExtension({
 					img.loading = "lazy";
 					img.decoding = "async";
 					img.alt = "";
-					img.src = `/myvideo4/thumb?file=${encodeURIComponent(f.name)}`;
+					img.src = `/loadvideolink/thumb?file=${encodeURIComponent(f.name)}`;
 					img.onerror = () =>
 						img.replaceWith(
 							h("div", "mv4-th-fb", ext(f.name).toUpperCase() || "VIDEO"),

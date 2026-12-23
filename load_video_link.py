@@ -1,11 +1,3 @@
-"""Load Video v4 — lazy VIDEO reference output (VideoFromFile).
-
-Self-contained on purpose: duplicates the helpers/UI backend from v3 under
-the /myvideo4 namespace so v3 and v4 can coexist without route collisions.
-No torch/numpy here: execution only wraps the file path into VideoFromFile.
-Decoding is deferred to downstream nodes (GetVideoComponents / SaveVideo /
-PreviewVideo).
-"""
 import asyncio
 import fnmatch
 import hashlib
@@ -69,7 +61,7 @@ def _safe(rel):
 
 
 def _thumb_dir():
-    d = os.path.join(folder_paths.get_temp_directory(), "myvideo4_thumbs")
+    d = os.path.join(folder_paths.get_temp_directory(), "loadvideolink_thumbs")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -155,7 +147,7 @@ def _thumb(rel):
             try:
                 c.seek(0)
             except (av.AVError, OSError, ValueError) as e:
-                log.debug("myvideo4 thumb: seek(0) failed for %s (%s)", rel, e)
+                log.debug("LoadVideoNodeLink thumb: seek(0) failed for %s (%s)", rel, e)
         for frame in c.decode(vs):
             img = frame.to_image()
             break
@@ -163,7 +155,7 @@ def _thumb(rel):
             try:
                 c.seek(0)
             except (av.AVError, OSError, ValueError) as e:
-                log.debug("myvideo4 thumb: fallback seek(0) failed for %s (%s)", rel, e)
+                log.debug("LoadVideoNodeLink thumb: fallback seek(0) failed for %s (%s)", rel, e)
             for frame in c.decode(vs):
                 img = frame.to_image()
                 break
@@ -198,11 +190,11 @@ def _unique(name):
 if PromptServer is not None and getattr(PromptServer, "instance", None) is not None:
     routes = PromptServer.instance.routes
 
-    @routes.get("/myvideo4/list")
+    @routes.get("/loadvideolink/list")
     async def mv4_list(request):
         return web.json_response({"files": await asyncio.to_thread(_scan)})
 
-    @routes.get("/myvideo4/meta")
+    @routes.get("/loadvideolink/meta")
     async def mv4_meta(request):
         try:
             return web.json_response(
@@ -211,7 +203,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
         except Exception as e:  # noqa: BLE001 - convert any error to clean 404 JSON
             return web.json_response({"error": str(e)}, status=404)
 
-    @routes.get("/myvideo4/thumb")
+    @routes.get("/loadvideolink/thumb")
     async def mv4_thumb(request):
         try:
             path = await asyncio.to_thread(_thumb, request.query.get("file", ""))
@@ -219,7 +211,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
             return web.Response(status=404, text="no thumb")
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800"})
 
-    @routes.get("/myvideo4/file")
+    @routes.get("/loadvideolink/file")
     async def mv4_file(request):
         try:
             path = _safe(request.query.get("file", ""))
@@ -229,7 +221,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
             return web.Response(status=404, text="not found")
         return web.FileResponse(path, headers={"Accept-Ranges": "bytes", "Cache-Control": "no-cache"})
 
-    @routes.post("/myvideo4/upload")
+    @routes.post("/loadvideolink/upload")
     async def mv4_upload(request):
         post = await request.post()
         item = post.get("file")
