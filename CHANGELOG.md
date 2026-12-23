@@ -1,3 +1,6 @@
+## 4.4.1
+- Readding LoadVideoNodeLink, fixed issues.
+
 ## 4.4.0
 - Added LoadVideoNodeLink.
 

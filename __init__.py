@@ -8,6 +8,7 @@ from .dynamic_slider_node import DA_DynamicSliderNode
 from .group_controller import DA_GroupController
 from .image_comparer import DA_ImageComparer
 from .load_video import LoadVideoNode
+from .load_video_link import LoadVideoNodeLink
 from .load_video_nodes2 import LoadVideoNodes2
 from .load_video_v3 import LoadVideoNodeV3
 from .loop_controller import SimpleLoopController
@@ -35,6 +36,7 @@ NODE_CLASS_MAPPINGS = {
     "LoadVideoNodeV3": LoadVideoNodeV3,
     "SimpleLoopController": SimpleLoopController,
     "VideoMakerV2": VideoMakerV2,
+    "LoadVideoNodeLink": LoadVideoNodeLink,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -55,6 +57,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "LoadVideoNodeV3": "Load Video V3",
     "SimpleLoopController": "Simple Loop Controller [BETA]",
     "VideoMakerV2": "Video Maker V2",
+    "LoadVideoNodeLink": "Load Video (Link)",
 }
 
 WEB_DIRECTORY = "./web"
