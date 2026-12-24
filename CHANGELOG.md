@@ -1,3 +1,7 @@
+## 4.5.3
+- Added DA_Save_Video_link.
+- Some fixes.
+
 ## 4.4.1
 - Readding LoadVideoNodeLink, fixed issues.
 
