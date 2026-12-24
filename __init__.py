@@ -4,6 +4,7 @@ from .create_bounding_boxes import DA_CreateBoundingBoxes
 from .da_anyswitch import DA_AnySwitch
 from .da_group_controller_v2 import DA_GroupController_V2
 from .da_node_controller_v2 import DA_NodeController_V2
+from .da_save_video_link import DA_Save_Video_link
 from .dynamic_slider_node import DA_DynamicSliderNode
 from .group_controller import DA_GroupController
 from .image_comparer import DA_ImageComparer
@@ -37,6 +38,7 @@ NODE_CLASS_MAPPINGS = {
     "SimpleLoopController": SimpleLoopController,
     "VideoMakerV2": VideoMakerV2,
     "LoadVideoNodeLink": LoadVideoNodeLink,
+    "DA_Save_Video_link": DA_Save_Video_link,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -58,6 +60,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SimpleLoopController": "Simple Loop Controller [BETA]",
     "VideoMakerV2": "Video Maker V2",
     "LoadVideoNodeLink": "Load Video (Link)",
+    "DA_Save_Video_link": "DA Save Video (link)",
 }
 
 WEB_DIRECTORY = "./web"
