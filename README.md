@@ -10,6 +10,7 @@ A collection of utility nodes for [ComfyUI](https://comfy.org/) that leverage Ja
 -   **LoadVideoNodeV3:** Drag-and-drop video loading (MP4, AVI, MOV, MKV, WebM) with built-in preview player showing resolution,︃ FPS, and frame count in real-time. Outputs IMAGE batch + audio/metadata. Replaces deprecated V1/V2 loaders (to be removed in v6.0.0).
 -   **LoadVideoNodeLink:** Lazy video loading returning a VIDEO reference (VideoFromFile). Zero frame decoding or RAM usage at load time; passes the file directly to core nodes for efficient remuxing or on-demand processing.
 -   **VideoMakerV2:** Server-side MP4 encoding via PyAV with progress tracking, optional workflow embedding, and temp/permanent output paths.
+-   **DA_Save_Video_link**: Saves incoming VIDEO objects as MP4 files with ComfyUI-style filename formatting (%date, %width, %height, %label). Supports lossless remux (fast) or transcoding via FFmpeg, optional workflow metadata embedding, and DOM-based video preview in the node UI.
 
 ### 🔄 Dynamic Routing & Logic
 -   **DA_AnySwitch:** Intelligent routing that auto-detects active inputs, dynamically resizes slots, and infers output types for flexible conditional logic.︌
@@ -39,7 +40,7 @@ Built upon the work of the ComfyUI community:
 -   **Video Previews:** Hint from [ComfyUI-MyLoadVideo](https://github.com/1123156819/comfyui-myloadvideo)
 -   **DA_ResolutionSelector:** Inspired by [Comfyui-Resolution-Master](https://github.com/Azornes/Comfyui-Resolution-Master); Getting Image method from [ComfyUI-BBox-AutoRescale](https://github.com/jambread-git/ComfyUI-BBox-AutoRescale)
 -   **DA_AnySwitch:** Inspired by AnySwitch from rgthree
--   **VideoMakerV2:** Workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)
+-   **VideoMakerV2:** and **DA_Save_Video_link:** Workflow/embed hint from [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)
 -   **DA_SaveImage:** Based on Save Image (Civitai Metadata) by SeeSee from [ComfyUI-SeeSee-Civitai-Metadata](https://github.com/seesee75-commits/ComfyUI-SeeSee-Civitai-Metadata)
 -   **DA_CreateBoundingBoxes**: Based on [f3k-bbox-nodes](https://github.com/MoistRecognition69/f3k-bbox-nodes1.0) and [ComfyUI-BBox-AutoRescale](https://github.com/jambread-git/ComfyUI-BBox-AutoRescale)
 

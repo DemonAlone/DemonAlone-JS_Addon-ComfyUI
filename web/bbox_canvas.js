@@ -485,7 +485,9 @@ function upstreamPreviewUrl(src) {
 	if (!src) return null;
 	const w = src.widgets?.find((x) => x.name === "image");
 	const fromCombo = w ? imageUrlFromCombo(w.value) : null;
-	return fromCombo || src.imgs?.[0]?.src || src.__bboxExecutedPreviewUrl || null;
+	return (
+		fromCombo || src.imgs?.[0]?.src || src.__bboxExecutedPreviewUrl || null
+	);
 }
 
 function isLegacyNode(n) {
@@ -1234,7 +1236,9 @@ class BBoxEditor {
 			: graph?.links?.[linkId];
 		const src = link ? graph.getNodeById(link.origin_id) : null;
 		if (src) hookSourceWidget(src, "image");
-		this.setBackgroundUrl(upstreamPreviewUrl(src) || this.executedBgUrl || null);
+		this.setBackgroundUrl(
+			upstreamPreviewUrl(src) || this.executedBgUrl || null,
+		);
 	}
 
 	syncDimsFromLinks() {
@@ -1380,7 +1384,10 @@ class BBoxEditor {
 			/* unsupported */
 		}
 		this._fsChange = () => {
-			if (this.fullscreen && document.fullscreenElement !== this.fullscreen.ov) {
+			if (
+				this.fullscreen &&
+				document.fullscreenElement !== this.fullscreen.ov
+			) {
 				this.closeFullscreen();
 			}
 		};
@@ -1969,25 +1976,23 @@ app.api.addEventListener("executed", (e) => {
 
 // Namespaced inspector: window.__bboxLegacyDebug()
 globalThis.__bboxLegacyDebug = () => {
-	const rows = (app.graph?._nodes ?? [])
-		.filter(isLegacyNode)
-		.map((n) => {
-			const ed = n.bboxEditor;
-			const host = ed?.root?.parentElement;
-			return {
-				id: n.id,
-				vue: isVueMode(),
-				inputs: (n.inputs ?? []).map((i) => i.name).join(", "),
-				nodeH: n.size?.[1] ?? null,
-				widgetLastY: ed?.domWidget?.last_y ?? null,
-				available: ed?.classicAvailableHeight?.() ?? null,
-				hostH: host?.clientHeight ?? null,
-				rootH: ed?.root?.clientHeight ?? null,
-				areaH: ed?.area?.clientHeight ?? null,
-				canvas: ed ? [ed.canvas.clientWidth, ed.canvas.clientHeight] : null,
-				regions: ed?.regions?.length ?? 0,
-			};
-		});
+	const rows = (app.graph?._nodes ?? []).filter(isLegacyNode).map((n) => {
+		const ed = n.bboxEditor;
+		const host = ed?.root?.parentElement;
+		return {
+			id: n.id,
+			vue: isVueMode(),
+			inputs: (n.inputs ?? []).map((i) => i.name).join(", "),
+			nodeH: n.size?.[1] ?? null,
+			widgetLastY: ed?.domWidget?.last_y ?? null,
+			available: ed?.classicAvailableHeight?.() ?? null,
+			hostH: host?.clientHeight ?? null,
+			rootH: ed?.root?.clientHeight ?? null,
+			areaH: ed?.area?.clientHeight ?? null,
+			canvas: ed ? [ed.canvas.clientWidth, ed.canvas.clientHeight] : null,
+			regions: ed?.regions?.length ?? 0,
+		};
+	});
 	console.table(rows);
 	return rows;
 };

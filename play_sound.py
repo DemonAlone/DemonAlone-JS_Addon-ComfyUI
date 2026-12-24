@@ -1,7 +1,7 @@
 # DA_Playsound is based on PlaySound 🐍 from [ComfyUI-Custom-Scripts](https://github.com/pythongosssss/ComfyUI-Custom-Scripts) by pythongosssss
+import logging
 import os
 import time
-import logging
 
 log = logging.getLogger(__name__)
 

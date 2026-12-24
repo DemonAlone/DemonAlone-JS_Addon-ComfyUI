@@ -44,7 +44,9 @@ const parseTitleTarget = (raw) => {
 };
 
 const titleHit = (titleLower, needle) =>
-	needle.exact ? titleLower === needle.value : titleLower.includes(needle.value);
+	needle.exact
+		? titleLower === needle.value
+		: titleLower.includes(needle.value);
 
 const anyTitleHit = (titleLower, needles) => {
 	for (const needle of needles.values()) {
@@ -310,7 +312,9 @@ const applyStateToGraph = (node) => {
 		for (const graph of graphs) {
 			for (const n of getGraphNodes(graph)) {
 				const idStr = String(n.id);
-				const titleLower = String(n.title || "").trim().toLowerCase();
+				const titleLower = String(n.title || "")
+					.trim()
+					.toLowerCase();
 
 				let matchedState = null;
 				if (activeIds.has(idStr)) matchedState = true;
@@ -346,7 +350,7 @@ const syncFromGraph = (node) => {
 		const slot = cfg.slots.at(i);
 		const targets = splitList(slot.targets);
 		if (!targets.length) continue;
-				const needles =
+		const needles =
 			slot.targetType === "Title"
 				? targets.map(parseTitleTarget).filter(Boolean)
 				: [];
@@ -359,7 +363,12 @@ const syncFromGraph = (node) => {
 				slot.targetType === "ID"
 					? targets.includes(String(n.id))
 					: needles.some((nd) =>
-							titleHit(String(n.title || "").trim().toLowerCase(), nd),
+							titleHit(
+								String(n.title || "")
+									.trim()
+									.toLowerCase(),
+								nd,
+							),
 						);
 			if (match) {
 				total++;
