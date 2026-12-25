@@ -332,8 +332,7 @@ def trace(graph: Graph, save_node_id, images_input="images") -> Generation | Non
     # (the next pass, or the save node for the last one). The upscaler of pass i+1 is
     # among the nodes between pass i and pass i+1, plus pass i+1 itself (UltimateSDUpscale).
     for i in range(1, len(passes)):
-        candidates = [*visited_between[i - 1], passes[i].node_id]
-
+        candidates = [*list(visited_between[i - 1]), passes[i].node_id]
         passes[i].upscaler = _find_upscaler(graph, candidates)
 
     generation = Generation(passes=passes)

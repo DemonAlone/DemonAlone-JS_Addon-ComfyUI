@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import fnmatch
 import hashlib
 import logging
@@ -169,10 +170,8 @@ def _thumb(rel):
     try:
         entries = sorted(os.scandir(_thumb_dir()), key=lambda e: e.stat().st_mtime)
         for e in entries[:-THUMB_CAP]:
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(e.path)
-            except OSError:
-                pass
     except OSError:
         pass
     return dst
