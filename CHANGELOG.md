@@ -1,3 +1,6 @@
+## 4.5.8
+- video_maker_v2 update and some fixes.
+
 ## 4.5.3
 - Added DA_Save_Video_link.
 - Some fixes.
