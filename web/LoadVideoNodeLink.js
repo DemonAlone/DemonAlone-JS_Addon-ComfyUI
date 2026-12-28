@@ -1,3 +1,4 @@
+import { api } from "../../scripts/api.js";
 import { app } from "../../scripts/app.js";
 
 console.log("[LoadVideoNodeLink] Extension loaded");
@@ -97,7 +98,8 @@ const metaFlight = new Map();
 function getMeta(file) {
 	if (metaCache.has(file)) return Promise.resolve(metaCache.get(file));
 	if (metaFlight.has(file)) return metaFlight.get(file);
-	const p = fetch(`/loadvideolink/meta?file=${encodeURIComponent(file)}`)
+	const p = api
+		.fetchApi(`/loadvideolink/meta?file=${encodeURIComponent(file)}`)
 		.then((r) => (r.ok ? r.json() : null))
 		.then((j) => (j && !j.error ? j : null))
 		.catch(() => null)
@@ -112,7 +114,8 @@ function getMeta(file) {
 let listCache = null;
 function getList(force) {
 	if (listCache && !force) return Promise.resolve(listCache);
-	return fetch("/loadvideolink/list")
+	return api
+		.fetchApi("/loadvideolink/list")
 		.then((r) => {
 			if (!r.ok) throw new Error(`list HTTP ${r.status}`);
 			return r.json();
@@ -483,7 +486,9 @@ app.registerExtension({
 			video.style.visibility = "visible";
 			if (video.dataset.f !== f) {
 				video.dataset.f = f;
-				video.src = `/loadvideolink/file?file=${encodeURIComponent(f)}`;
+				video.src = api.apiURL(
+					`/loadvideolink/file?file=${encodeURIComponent(f)}`,
+				);
 				video.load();
 			}
 			setBadge(
@@ -552,7 +557,7 @@ app.registerExtension({
 			const fd = new FormData();
 			fd.append("file", file);
 			try {
-				const r = await fetch("/loadvideolink/upload", {
+				const r = await api.fetchApi("/loadvideolink/upload", {
 					method: "POST",
 					body: fd,
 				});
@@ -717,7 +722,9 @@ app.registerExtension({
 					img.loading = "lazy";
 					img.decoding = "async";
 					img.alt = "";
-					img.src = `/loadvideolink/thumb?file=${encodeURIComponent(f.name)}`;
+					img.src = api.apiURL(
+						`/loadvideolink/thumb?file=${encodeURIComponent(f.name)}`,
+					);
 					img.onerror = () =>
 						img.replaceWith(
 							h("div", "mv4-th-fb", ext(f.name).toUpperCase() || "VIDEO"),

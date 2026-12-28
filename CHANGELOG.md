@@ -1,3 +1,6 @@
+## 4.6.2
+- Fixed deprecated api call for load_video_v3 and LoadVideoNodeLink
+
 ## 4.5.8
 - video_maker_v2 update and some fixes.
 

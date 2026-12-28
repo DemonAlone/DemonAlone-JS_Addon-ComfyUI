@@ -1,3 +1,4 @@
+import { api } from "../../scripts/api.js";
 import { app } from "../../scripts/app.js";
 
 console.log("[Load video v3] Extension loaded");
@@ -126,7 +127,8 @@ const metaFlight = new Map();
 function getMeta(file) {
 	if (metaCache.has(file)) return Promise.resolve(metaCache.get(file));
 	if (metaFlight.has(file)) return metaFlight.get(file);
-	const p = fetch(`/myvideo/meta?file=${encodeURIComponent(file)}`)
+	const p = api
+		.fetchApi(`/myvideo/meta?file=${encodeURIComponent(file)}`)
 		.then((r) => (r.ok ? r.json() : null))
 		.then((j) => (j && !j.error ? j : null))
 		.catch(() => null)
@@ -140,7 +142,8 @@ function getMeta(file) {
 let listCache = null;
 function getList(force) {
 	if (listCache && !force) return Promise.resolve(listCache);
-	return fetch("/myvideo/list")
+	return api
+		.fetchApi("/myvideo/list")
 		.then((r) => (r.ok ? r.json() : null))
 		.then((j) => (listCache = j?.files ?? []))
 		.catch(() => (listCache = listCache ?? []));
@@ -508,7 +511,7 @@ app.registerExtension({
 			video.style.visibility = "visible";
 			if (video.dataset.f !== f) {
 				video.dataset.f = f;
-				video.src = `/myvideo/file?file=${encodeURIComponent(f)}`;
+				video.src = api.apiURL(`/myvideo/file?file=${encodeURIComponent(f)}`);
 				video.load();
 			}
 			setBadge(
@@ -577,7 +580,10 @@ app.registerExtension({
 			const fd = new FormData();
 			fd.append("file", file);
 			try {
-				const r = await fetch("/myvideo/upload", { method: "POST", body: fd });
+				const r = await api.fetchApi("/myvideo/upload", {
+					method: "POST",
+					body: fd,
+				});
 				const j = await r.json().catch(() => null);
 				if (!r.ok || !j?.name) throw new Error(j?.error || "upload failed");
 				metaCache.delete(j.name);
@@ -737,7 +743,9 @@ app.registerExtension({
 					img.loading = "lazy";
 					img.decoding = "async";
 					img.alt = "";
-					img.src = `/myvideo/thumb?file=${encodeURIComponent(f.name)}`;
+					img.src = api.apiURL(
+						`/myvideo/thumb?file=${encodeURIComponent(f.name)}`,
+					);
 					img.onerror = () =>
 						img.replaceWith(
 							h("div", "mv-th-fb", ext(f.name).toUpperCase() || "VIDEO"),
