@@ -1,3 +1,6 @@
+## 4.6.9
+- Security fix for load_video_v3 and LoadVideoNodeLink.
+
 ## 4.6.5
 - Redone DA_ImageComparer.
 - Cnanged displaying labels for DA_GroupController_V2 and DA_NodeController_V2.
