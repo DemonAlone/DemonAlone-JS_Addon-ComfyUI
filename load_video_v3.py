@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import shutil
+from pathlib import Path
 
 import av
 import folder_paths
@@ -32,12 +33,26 @@ def _root():
     return folder_paths.get_input_directory()
 
 
-def _safe(rel):
-    root = os.path.realpath(_root())
-    p = os.path.realpath(os.path.join(root, str(rel).replace("\\", "/")))
-    if p != root and not p.startswith(root + os.sep):
+def _safe(rel, check_ext=True):
+    if not rel or not isinstance(rel, str):
+        raise ValueError("empty path")
+    # Remove leading slashes to avoid path reset, and disable null bytes
+    clean_rel = rel.replace("\\", "/").lstrip("/")
+    if not clean_rel or "\x00" in clean_rel:
+        raise ValueError("invalid path")
+
+    root = Path(_root()).resolve()
+    target = (root / clean_rel).resolve()
+
+    #  Strictly prohibit the root itself (target == root) and any exit beyond root
+    if target == root or not target.is_relative_to(root):
         raise ValueError("path outside input directory")
-    return p
+
+    # Allow access only to video files (blocks reading configs/json/text)
+    if check_ext and target.suffix.lower() not in VIDEO_EXTS:
+        raise ValueError("unsupported file type")
+
+    return str(target)
 
 
 def _thumb_dir():
@@ -54,7 +69,7 @@ def _scan():
     out = []
     if not os.path.isdir(root):
         return out
-    for d, dirs, files in os.walk(root, followlinks=True):
+    for d, dirs, files in os.walk(root, followlinks=False):
         dirs[:] = [x for x in dirs if not any(fnmatch.fnmatch(x, e) for e in EXCLUDE_DIRS)]
         for f in files:
             if any(fnmatch.fnmatch(f, e) for e in EXCLUDE_FILES):
