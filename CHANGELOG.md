@@ -1,3 +1,7 @@
+## 4.6.5
+- Redone DA_ImageComparer.
+- Cnanged displaying labels for DA_GroupController_V2 and DA_NodeController_V2.
+
 ## 4.6.2
 - Fixed deprecated api call for load_video_v3 and LoadVideoNodeLink
 
